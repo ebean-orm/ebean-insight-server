@@ -5,12 +5,14 @@ import io.avaje.inject.test.InjectTest;
 import io.ebean.Database;
 import jakarta.inject.Inject;
 import org.ebean.monitor.domain.query.QDTimedEntry;
+import org.ebean.monitor.domain.DApp;
 import org.ebean.monitor.rollup.Rollup;
 import org.ebean.monitor.v1.MetricsApi;
 import org.ebean.monitor.v1.model.MetricTimeBucket;
 import org.ebean.monitor.v1.model.MetricTimeseriesTop;
 import org.ebean.monitor.v1.model.MetricTimeseriesTopSeries;
 import org.ebean.monitor.v1.web.V1QueryService.MetricSeriesTableRow;
+import org.ebean.monitor.v1.web.V1QueryService.HttpServerMetricGroup;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -252,6 +254,104 @@ class TopTimeseriesQueryTest {
     assertThat(componentResponse.body())
       .contains("\"label\":\"OrderService.placeOrder\"")
       .contains("\"label\":\"BillingClient.charge\"");
+  }
+
+  @Test
+  @Order(7)
+  void httpServerGroupsByRouteStatusAndStatusClass() {
+    seedMinute(eventMinute, """
+      {"name": "web.server.request", "tags": "method:GET,route:/orders,status:200", "count": 4, "total": 12000, "mean": 3000, "max": 5000, "hash": "httpservermetric000000000000000001"},
+      {"name": "web.server.request", "tags": "method:GET,route:/orders,status:503", "count": 2, "total": 12000, "mean": 6000, "max": 9000, "hash": "httpservermetric000000000000000002"},
+      {"name": "web.server.request", "tags": "method:POST,route:/orders,status:201", "count": 3, "total": 6000, "mean": 2000, "max": 3000, "hash": "httpservermetric000000000000000003"},
+      {"name": "web.server.request", "tags": "method:GET,route:/customers,status:500", "count": 1, "total": 8000, "mean": 8000, "max": 8000, "hash": "httpservermetric000000000000000004"},
+      {"name": "web.server.request", "tags": "method:POST,route:/login,status:401", "count": 1, "total": 4000, "mean": 4000, "max": 4000, "hash": "httpservermetric000000000000000005"}
+      """);
+    awaitTimedEntries(APP, "web.server.request", 5);
+    new Rollup(database, eventMinute).rollup();
+
+    final MetricTimeseriesTop routes = queryService.getHttpServerMetricsTimeseries(
+      APP, HttpServerMetricGroup.ROUTE, 10L, 10, ENV);
+    assertThat(routes.series()).extracting(MetricTimeseriesTopSeries::group)
+      .containsExactlyInAnyOrder("GET /orders", "POST /orders", "GET /customers", "POST /login");
+    assertThat(bucketCount(routes, "GET /orders", eventMinute)).isEqualTo(6L);
+
+    final MetricTimeseriesTop statuses = queryService.getHttpServerMetricsTimeseries(
+      APP, HttpServerMetricGroup.STATUS, 10L, 10, ENV);
+    assertThat(statuses.series()).extracting(MetricTimeseriesTopSeries::group)
+      .containsExactlyInAnyOrder("200", "201", "401", "500", "503");
+    assertThat(bucketCount(statuses, "503", eventMinute)).isEqualTo(2L);
+
+    final MetricTimeseriesTop statusClasses = queryService.getHttpServerMetricsTimeseries(
+      APP, HttpServerMetricGroup.STATUS_CLASS, 10L, 10, ENV);
+    assertThat(bucketCount(statusClasses, "2xx", eventMinute)).isEqualTo(7L);
+    assertThat(bucketCount(statusClasses, "4xx", eventMinute)).isEqualTo(1L);
+    assertThat(bucketCount(statusClasses, "5xx", eventMinute)).isEqualTo(3L);
+
+    final MetricTimeseriesTop errorsByRoute = queryService.getHttpServerMetricsTimeseries(
+      APP, HttpServerMetricGroup.ERROR_ROUTE_STATUS, 10L, 10, ENV);
+    assertThat(errorsByRoute.series()).extracting(MetricTimeseriesTopSeries::group)
+      .containsExactlyInAnyOrder("503 GET /orders", "500 GET /customers", "401 POST /login");
+    assertThat(bucketCount(errorsByRoute, "401 POST /login", eventMinute)).isEqualTo(1L);
+
+    final DApp app = database.find(DApp.class).where().eq("name", APP).findOne();
+    assertThat(app).isNotNull();
+    app.setHttpServerDashboardEnabled(true);
+    database.save(app);
+    final HttpResponse<String> dashboard = httpClient.request()
+      .path("ux/top/data?app=" + APP + "&env=" + ENV + "&range=1h")
+      .GET()
+      .asString();
+    assertThat(dashboard.statusCode()).isEqualTo(200);
+    assertThat(dashboard.body())
+      .contains("\"httpServerDashboard\":true")
+      .contains("\"httpRouteGroups\"")
+      .contains("\"GET /orders\"")
+      .contains("\"httpErrorRouteGroups\"")
+      .contains("\"503 GET /orders\"")
+      .contains("\"http2xx\"")
+      .contains("\"http4xx\"")
+      .contains("\"http5xx\"")
+      .contains("\"label\":\"2xx\"")
+      .contains("\"label\":\"4xx\"")
+      .contains("\"label\":\"5xx\"")
+      .contains("\"httpServer5xxRate\":\"0.0008\"")
+      .contains("\"httpServer5xxPercent\":\"27.27");
+
+    final HttpResponse<String> page = httpClient.request()
+      .path("ux/top?app=" + APP + "&env=" + ENV + "&range=1h")
+      .GET()
+      .asString();
+    assertThat(page.statusCode()).isEqualTo(200);
+    assertThat(page.body())
+      .contains("HTTP time by route")
+      .contains("HTTP 5xx")
+      .contains("HTTP 4xx")
+      .contains("HTTP 2xx")
+      .contains("HTTP 4xx / 5xx by route")
+      .contains("data-label-state=\"httpErrorRouteLabels\"")
+      .contains("5xx:");
+    assertThat(page.body().indexOf("data-chart-id=\"http-5xx\""))
+      .isLessThan(page.body().indexOf("data-chart-id=\"http-4xx\""));
+    assertThat(page.body().indexOf("data-chart-id=\"http-4xx\""))
+      .isLessThan(page.body().indexOf("data-chart-id=\"http-2xx\""));
+    assertThat(page.body().indexOf("data-chart-id=\"http-2xx\""))
+      .isLessThan(page.body().indexOf("data-chart-id=\"http-errors-by-route\""));
+    assertThat(page.body().indexOf("data-chart-id=\"http-errors-by-route\""))
+      .isLessThan(page.body().indexOf("data-chart-id=\"http-route-total\""));
+
+    final HttpResponse<String> index = httpClient.request().path("ux").GET().asString();
+    assertThat(index.statusCode()).isEqualTo(200);
+    assertThat(index.body()).contains("HTTP server");
+  }
+
+  private static long bucketCount(MetricTimeseriesTop data, String group, Instant bucketTime) {
+    return data.series().stream()
+      .filter(series -> group.equals(series.group()))
+      .flatMap(series -> series.buckets().stream())
+      .filter(bucket -> bucket.eventTime().equals(bucketTime))
+      .mapToLong(MetricTimeBucket::count)
+      .findFirst()
+      .orElseThrow(() -> new AssertionError("No bucket for " + group + " at " + bucketTime));
   }
 
   private static long bucketTotal(MetricTimeseriesTopSeries series, Instant bucketTime) {

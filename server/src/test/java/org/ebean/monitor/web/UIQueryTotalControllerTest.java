@@ -99,6 +99,21 @@ class UIQueryTotalControllerTest {
   }
 
   @Test
+  void httpStatusColors_useStatusClassTones() {
+    assertThat(Palette.httpStatusColor("200")).isEqualTo("#2e7d32");
+    assertThat(Palette.httpStatusColor("201")).isEqualTo("#388e3c");
+    assertThat(Palette.httpStatusColor("302")).isEqualTo("#1e88e5");
+    assertThat(Palette.httpStatusColor("404")).isEqualTo("#ffa000");
+    assertThat(Palette.httpStatusColor("500")).isEqualTo("#c62828");
+    assertThat(Palette.httpStatusColor("503")).isEqualTo("#f44336");
+    assertThat(Palette.httpStatusColor("2xx")).isEqualTo("#2e7d32");
+    assertThat(Palette.httpStatusColor("4xx")).isEqualTo("#f9a825");
+    assertThat(Palette.httpStatusColor("5xx")).isEqualTo("#c62828");
+    assertThat(Palette.httpStatusColor("503 GET /orders")).isEqualTo("#f44336");
+    assertThat(Palette.httpStatusColor("Other")).isEqualTo(Palette.OTHER_COLOR);
+  }
+
+  @Test
   void dashboardHasDataWhenOnlySystemChartIsPopulated() {
     var chart = new ChartData(
       List.of("08-19 11:00"),

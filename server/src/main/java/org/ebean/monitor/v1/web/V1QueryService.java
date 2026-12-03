@@ -63,6 +63,40 @@ import java.util.Set;
 @Component
 public final class V1QueryService {
 
+  public enum HttpServerMetricGroup {
+    ROUTE,
+    STATUS,
+    STATUS_CLASS,
+    ERROR_ROUTE_STATUS
+  }
+
+  private enum SeriesGrouping {
+    LABEL("m.tags ->> 'label'", "m.tags ->> 'label' is not null", "true"),
+    HTTP_ROUTE(
+      "concat(coalesce(m.tags ->> 'method', 'UNKNOWN'), ' ', coalesce(m.tags ->> 'route', 'unmatched'))",
+      "m.tags ->> 'route' is not null",
+      "m.tags ->> 'route' is not null"),
+    HTTP_STATUS("m.tags ->> 'status'", "m.tags ->> 'status' is not null", "m.tags ->> 'status' is not null"),
+    HTTP_STATUS_CLASS(
+      "concat(left(m.tags ->> 'status', 1), 'xx')",
+      "m.tags ->> 'status' is not null",
+      "m.tags ->> 'status' is not null"),
+    HTTP_ERROR_ROUTE_STATUS(
+      "concat(m.tags ->> 'status', ' ', coalesce(m.tags ->> 'method', 'UNKNOWN'), ' ', m.tags ->> 'route')",
+      "m.tags ->> 'route' is not null and left(m.tags ->> 'status', 1) in ('4', '5')",
+      "m.tags ->> 'route' is not null and left(m.tags ->> 'status', 1) in ('4', '5')");
+
+    private final String expression;
+    private final String rankFilter;
+    private final String dataFilter;
+
+    SeriesGrouping(String expression, String rankFilter, String dataFilter) {
+      this.expression = expression;
+      this.rankFilter = rankFilter;
+      this.dataFilter = dataFilter;
+    }
+  }
+
   private static final int DEFAULT_LIMIT = 50;
   private static final int MAX_LIMIT = 200;
   private static final int DEFAULT_SERIES_LIMIT = 8;
@@ -191,6 +225,11 @@ public final class V1QueryService {
     return app != null && app.isWebApiDashboardEnabled();
   }
 
+  public boolean isHttpServerDashboardEnabled(String appName) {
+    final DApp app = findApp(appName);
+    return app != null && app.isHttpServerDashboardEnabled();
+  }
+
   public boolean isJvmDashboardEnabled(String appName) {
     final DApp app = findApp(appName);
     return app != null && app.isJvmDashboardEnabled();
@@ -207,7 +246,7 @@ public final class V1QueryService {
   }
 
   public void setDashboardConfig(String appName, boolean datasourcePool, boolean webApi,
-                                 boolean jvm, boolean dml, boolean appComponent,
+                                 boolean httpServer, boolean jvm, boolean dml, boolean appComponent,
                                  @Nullable Boolean query) {
     final DApp app = findApp(appName);
     if (app == null) {
@@ -218,6 +257,7 @@ public final class V1QueryService {
     }
     app.setDatasourcePoolDashboardEnabled(datasourcePool);
     app.setWebApiDashboardEnabled(webApi);
+    app.setHttpServerDashboardEnabled(httpServer);
     app.setJvmDashboardEnabled(jvm);
     app.setDmlDashboardEnabled(dml);
     app.setAppComponentDashboardEnabled(appComponent);
@@ -528,7 +568,8 @@ public final class V1QueryService {
       return new LabelTimeseries(app.getName(), label, minutes, bucketMinutes, List.of());
     }
     final Map<String, List<MetricTimeBucket>> byGroup = denseBucketsByGroup(
-      app, table, window, null, null, null, null, envId, List.of(new RankedLabel(label, 0L, 0L)));
+      app, table, window, null, null, null, null, envId,
+      List.of(new RankedLabel(label, 0L, 0L)), SeriesGrouping.LABEL);
     return new LabelTimeseries(app.getName(), label, minutes, bucketMinutes,
       byGroup.getOrDefault(label, List.of()));
   }
@@ -705,7 +746,7 @@ public final class V1QueryService {
                                                         @Nullable Boolean planCapable, @Nullable String env) {
     final TimeWindow window = TimeWindow.of(sinceMinutes, sinceHours, DEFAULT_TOP_WINDOW_MINUTES);
     return getTopAppMetricsTimeseries(appName, name, kind, type, orderBy, window,
-      seriesLimit, planCapable, env);
+      seriesLimit, planCapable, env, SeriesGrouping.LABEL);
   }
 
   /**
@@ -719,14 +760,40 @@ public final class V1QueryService {
                                                         @Nullable Boolean planCapable, @Nullable String env,
                                                         Instant from, Instant to) {
     return getTopAppMetricsTimeseries(appName, name, kind, type, orderBy,
-      TimeWindow.between(from, to), seriesLimit, planCapable, env);
+      TimeWindow.between(from, to), seriesLimit, planCapable, env, SeriesGrouping.LABEL);
+  }
+
+  public MetricTimeseriesTop getHttpServerMetricsTimeseries(String appName, HttpServerMetricGroup group,
+                                                             @Nullable Long sinceMinutes,
+                                                             @Nullable Integer seriesLimit,
+                                                             @Nullable String env) {
+    final TimeWindow window = TimeWindow.of(sinceMinutes, null, DEFAULT_TOP_WINDOW_MINUTES);
+    return getTopAppMetricsTimeseries(appName, "web.server.request", null, null, "total",
+      window, seriesLimit, null, env, seriesGrouping(group));
+  }
+
+  public MetricTimeseriesTop getHttpServerMetricsTimeseries(String appName, HttpServerMetricGroup group,
+                                                             @Nullable Integer seriesLimit,
+                                                             @Nullable String env, Instant from, Instant to) {
+    return getTopAppMetricsTimeseries(appName, "web.server.request", null, null, "total",
+      TimeWindow.between(from, to), seriesLimit, null, env, seriesGrouping(group));
+  }
+
+  private static SeriesGrouping seriesGrouping(HttpServerMetricGroup group) {
+    return switch (group) {
+      case ROUTE -> SeriesGrouping.HTTP_ROUTE;
+      case STATUS -> SeriesGrouping.HTTP_STATUS;
+      case STATUS_CLASS -> SeriesGrouping.HTTP_STATUS_CLASS;
+      case ERROR_ROUTE_STATUS -> SeriesGrouping.HTTP_ERROR_ROUTE_STATUS;
+    };
   }
 
   private MetricTimeseriesTop getTopAppMetricsTimeseries(String appName, @Nullable String name,
                                                          @Nullable String kind, @Nullable String type,
                                                          @Nullable String orderBy, TimeWindow window,
                                                          @Nullable Integer seriesLimit,
-                                                         @Nullable Boolean planCapable, @Nullable String env) {
+                                                         @Nullable Boolean planCapable, @Nullable String env,
+                                                         SeriesGrouping grouping) {
     final long minutes = window.minutes();
     final String table = timeseriesTableFor(minutes);
     final long bucketMinutes = topBucketMinutesFor(minutes, table);
@@ -745,13 +812,15 @@ public final class V1QueryService {
     }
     final int limit = clampSeriesLimit(seriesLimit);
 
-    final List<RankedLabel> ranked = rankLabels(app, table, window, name, kind, type, planCapable, envId, sortKey, limit);
+    final List<RankedLabel> ranked = rankLabels(app, table, window, name, kind, type,
+      planCapable, envId, sortKey, limit, grouping);
     if (ranked.isEmpty()) {
       return emptyTimeseriesTop(app.getName(), minutes, bucketMinutes);
     }
 
     final Map<String, List<MetricTimeBucket>> bucketsByGroup =
-      denseBucketsByGroup(app, table, bucketMinutes, window, name, kind, type, planCapable, envId, ranked);
+      denseBucketsByGroup(app, table, bucketMinutes, window, name, kind, type,
+        planCapable, envId, ranked, grouping);
 
     final List<MetricTimeseriesTopSeries> series = new ArrayList<>(ranked.size() + 1);
     long rankedHashCount = 0L;
@@ -772,7 +841,8 @@ public final class V1QueryService {
         otherTotal += b.total();
       }
       if (otherTotal > 0L) {
-        final long grandHashCount = grandHashCount(app, table, window, name, kind, type, planCapable, envId);
+        final long grandHashCount = grandHashCount(
+          app, table, window, name, kind, type, planCapable, envId, grouping);
         series.add(MetricTimeseriesTopSeries.builder()
           .group("Other")
           .other(true)
@@ -1572,10 +1642,10 @@ public final class V1QueryService {
   private List<RankedLabel> rankLabels(DApp app, String table, TimeWindow window,
                                        @Nullable String name, @Nullable String kind, @Nullable String type,
                                        @Nullable Boolean planCapable, @Nullable Integer envId,
-                                       String sortKey, int limit) {
+                                       String sortKey, int limit, SeriesGrouping grouping) {
     final String sql = ("""
       select
-        m.tags ->> 'label'         as grp,
+        %s                        as grp,
         count(distinct m.id)       as hash_count,
         coalesce(sum(t.total), 0)  as agg_total
       from %s t
@@ -1590,11 +1660,11 @@ public final class V1QueryService {
       + (planCapable == null ? "" : "  and m.plan_capable = :planCapable\n")
       + (envId == null ? "" : "  and t.env_id = :envId\n")
       + """
-        and m.tags ->> 'label' is not null
+        and %s
       group by grp
       order by %s desc
       limit :limit
-      """).formatted(table, orderByExpression(sortKey));
+      """).formatted(grouping.expression, table, grouping.rankFilter, orderByExpression(sortKey));
 
     final SqlQuery query = DB.sqlQuery(sql)
       .setLabel("rankLabels")
@@ -1618,8 +1688,10 @@ public final class V1QueryService {
   private Map<String, List<MetricTimeBucket>> denseBucketsByGroup(DApp app, String table, TimeWindow window,
                                                                   @Nullable String name, @Nullable String kind,
                                                                   @Nullable String type, @Nullable Boolean planCapable,
-                                                                  @Nullable Integer envId, List<RankedLabel> ranked) {
-    return denseBucketsByGroup(app, table, bucketMinutesFor(table), window, name, kind, type, planCapable, envId, ranked);
+                                                                  @Nullable Integer envId, List<RankedLabel> ranked,
+                                                                  SeriesGrouping grouping) {
+    return denseBucketsByGroup(app, table, bucketMinutesFor(table), window, name, kind, type,
+      planCapable, envId, ranked, grouping);
   }
 
   /**
@@ -1634,7 +1706,8 @@ public final class V1QueryService {
                                                                   TimeWindow window,
                                                                   @Nullable String name, @Nullable String kind,
                                                                   @Nullable String type, @Nullable Boolean planCapable,
-                                                                  @Nullable Integer envId, List<RankedLabel> ranked) {
+                                                                  @Nullable Integer envId, List<RankedLabel> ranked,
+                                                                  SeriesGrouping grouping) {
     final long stepSeconds = bucketMinutes * 60L;
     final String inList = namedGroupList(ranked.size());
     final String valuesList = groupsValuesList(ranked.size());
@@ -1654,7 +1727,7 @@ public final class V1QueryService {
       data as (
         select
           to_timestamp((cast(floor(extract(epoch from t.event_time) / :step) as bigint)) * :step) as event_time,
-          case when m.tags ->> 'label' in (%s) then m.tags ->> 'label' else '%s' end as grp,
+          case when %s in (%s) then %s else '%s' end as grp,
           sum(t.count) as cnt,
           sum(t.total) as tot,
           max(t.max)   as mx
@@ -1669,6 +1742,7 @@ public final class V1QueryService {
       + (isBlank(type) ? "" : "    and m.tags ->> 'type' = :type\n")
       + (planCapable == null ? "" : "    and m.plan_capable = :planCapable\n")
       + (envId == null ? "" : "    and t.env_id = :envId\n")
+      + "    and " + grouping.dataFilter + "\n"
       + """
         group by 1, grp
       )
@@ -1682,7 +1756,8 @@ public final class V1QueryService {
       cross join groups
       left join data on data.event_time = grid.event_time and data.grp = groups.grp
       order by grid.event_time asc, groups.grp asc
-      """).formatted(valuesList, inList, OTHER_SENTINEL, table);
+      """).formatted(valuesList, grouping.expression, inList, grouping.expression,
+      OTHER_SENTINEL, table);
 
     final SqlQuery query = DB.sqlQuery(sql)
       .setLabel("denseBucketsByGroup")
@@ -1794,7 +1869,8 @@ public final class V1QueryService {
   /** Scalar count of all distinct metric identities matching the filters over the whole window (used for "Other" hashCount). */
   private long grandHashCount(DApp app, String table, TimeWindow window,
                              @Nullable String name, @Nullable String kind, @Nullable String type,
-                             @Nullable Boolean planCapable, @Nullable Integer envId) {
+                             @Nullable Boolean planCapable, @Nullable Integer envId,
+                             SeriesGrouping grouping) {
     final String sql = ("""
       select coalesce(count(distinct m.id), 0) as hash_count
       from %s t
@@ -1806,7 +1882,8 @@ public final class V1QueryService {
       + (isBlank(kind) ? "" : "  and m.tags ->> 'kind' = :kind\n")
       + (isBlank(type) ? "" : "  and m.tags ->> 'type' = :type\n")
       + (planCapable == null ? "" : "  and m.plan_capable = :planCapable\n")
-      + (envId == null ? "" : "  and t.env_id = :envId\n"))
+      + (envId == null ? "" : "  and t.env_id = :envId\n")
+      + "  and " + grouping.dataFilter + "\n")
       .formatted(table);
 
     final SqlQuery query = DB.sqlQuery(sql)

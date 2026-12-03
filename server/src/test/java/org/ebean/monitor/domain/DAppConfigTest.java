@@ -22,6 +22,7 @@ class DAppConfigTest {
     assertThat(app.isQueryDashboardEnabled()).isTrue();
     assertThat(app.isDatasourcePoolDashboardEnabled()).isFalse();
     assertThat(app.isWebApiDashboardEnabled()).isFalse();
+    assertThat(app.isHttpServerDashboardEnabled()).isFalse();
     assertThat(app.isJvmDashboardEnabled()).isFalse();
     assertThat(app.isDmlDashboardEnabled()).isFalse();
     assertThat(app.isAppComponentDashboardEnabled()).isFalse();
@@ -34,6 +35,7 @@ class DAppConfigTest {
     app.setQueryDashboardEnabled(false);
     app.setDatasourcePoolDashboardEnabled(true);
     app.setWebApiDashboardEnabled(false);
+    app.setHttpServerDashboardEnabled(true);
     app.setJvmDashboardEnabled(true);
     app.setDmlDashboardEnabled(true);
     app.setAppComponentDashboardEnabled(true);
@@ -41,10 +43,12 @@ class DAppConfigTest {
     assertThat(app.isQueryDashboardEnabled()).isFalse();
     assertThat(app.isDatasourcePoolDashboardEnabled()).isTrue();
     assertThat(app.isWebApiDashboardEnabled()).isFalse();
+    assertThat(app.isHttpServerDashboardEnabled()).isTrue();
     assertThat(app.getConfig())
       .containsEntry("query", "false")
       .containsEntry("datasourcePool", "true")
       .containsEntry("webApi", "false")
+      .containsEntry("httpServer", "true")
       .containsEntry("jvm", "true")
       .containsEntry("dml", "true")
       .containsEntry("appComponent", "true");
@@ -58,6 +62,7 @@ class DAppConfigTest {
     assertThat(app.isQueryDashboardEnabled()).isTrue();
     assertThat(app.isDatasourcePoolDashboardEnabled()).isTrue();
     assertThat(app.isWebApiDashboardEnabled()).isFalse();
+    assertThat(app.isHttpServerDashboardEnabled()).isFalse();
     assertThat(app.isJvmDashboardEnabled()).isFalse();
     assertThat(app.isDmlDashboardEnabled()).isFalse();
     assertThat(app.isAppComponentDashboardEnabled()).isFalse();
@@ -70,6 +75,7 @@ class DAppConfigTest {
     app.setQueryDashboardEnabled(false);
     app.setDatasourcePoolDashboardEnabled(true);
     app.setJvmDashboardEnabled(true);
+    app.setHttpServerDashboardEnabled(true);
     app.setDmlDashboardEnabled(true);
     app.setAppComponentDashboardEnabled(true);
     database.save(app);
@@ -80,6 +86,7 @@ class DAppConfigTest {
     assertThat(reloaded.isQueryDashboardEnabled()).isFalse();
     assertThat(reloaded.isDatasourcePoolDashboardEnabled()).isTrue();
     assertThat(reloaded.isWebApiDashboardEnabled()).isFalse();
+    assertThat(reloaded.isHttpServerDashboardEnabled()).isTrue();
     assertThat(reloaded.isJvmDashboardEnabled()).isTrue();
     assertThat(reloaded.isDmlDashboardEnabled()).isTrue();
     assertThat(reloaded.isAppComponentDashboardEnabled()).isTrue();

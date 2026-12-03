@@ -393,6 +393,25 @@ body:has(.top-dashboard) .header-filters select {
   margin-top: 0;
 }
 
+.http-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.http-status-chart-wrap {
+  height: 130px;
+}
+
+.http-errors-by-route-grid {
+  margin-bottom: 1rem;
+}
+
+.http-errors-by-route-grid .chartjs-wrap {
+  height: 160px;
+}
+
 .web-api-primary-grid {
   margin-top: 0;
   margin-bottom: 1rem;
@@ -415,6 +434,14 @@ body:has(.top-dashboard) .header-filters select {
 
 .top-dashboard-compact .chartjs-wrap {
   height: 160px;
+}
+
+.top-dashboard-compact .http-status-chart-wrap {
+  height: 115px;
+}
+
+.top-dashboard-compact .http-errors-by-route-grid .chartjs-wrap {
+  height: 130px;
 }
 
 .top-dashboard-compact .datasource-pool-section .chartjs-wrap {
@@ -517,6 +544,16 @@ body:has(.top-dashboard) .header-filters select {
   .web-api-grid,
   .timer-dashboard-grid,
   .jvm-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .http-status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .http-status-grid {
     grid-template-columns: 1fr;
   }
 }

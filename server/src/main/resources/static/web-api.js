@@ -12,6 +12,15 @@
       countLabel: 'Requests',
       seriesClass: 'web-api-series-toggle'
     },
+    'http-route': {
+      domPrefix: 'http-route',
+      statePrefix: 'httpRoute',
+      dataPrefix: 'httpRoute',
+      enabledProperty: 'httpServerDashboard',
+      rateUnit: 'req/s',
+      countLabel: 'Requests',
+      seriesClass: 'http-route-series-toggle'
+    },
     dml: {
       domPrefix: 'dml',
       statePrefix: 'dml',
@@ -436,6 +445,13 @@
       const rate = data[config.dataPrefix + 'Rate'];
       const load = data[config.dataPrefix + 'Load'];
       totalRate.textContent = rate + ' ' + config.rateUnit + '   load: ' + load;
+    }
+    if (dashboard === 'http-route') {
+      const summary = document.getElementById('http-server-summary');
+      if (summary) {
+        summary.textContent = 'HTTP requests: ' + data.httpRouteRate + ' req/s   5xx: '
+          + data.httpServer5xxRate + ' responses/s (' + data.httpServer5xxPercent + '%)';
+      }
     }
     total.datasets.forEach(function (dataset) {
       if (!visible.has(dataset.label)) {

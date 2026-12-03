@@ -10,8 +10,10 @@ The seed creates or refreshes a representative `shop-app` application and
 
 - The datasource-pool dashboard enabled in the application's JSONB
   application configuration.
-- The Web API, DML, application-component, and JVM dashboards enabled for the
-  seeded application.
+- The Web API, HTTP server, DML, application-component, and JVM dashboards
+  enabled for the seeded application.
+- HTTP route/method timings and response statuses, including periodic 401 and
+  5xx responses for the error-by-route charts.
 - JVM memory and CPU gauges, plus tagged `jvm.gc.time` and `jvm.gc.count`
   series for young, concurrent, and full collections, including measured-zero
   samples and occasional full-GC spikes.

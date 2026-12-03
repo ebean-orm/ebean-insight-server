@@ -44,7 +44,7 @@
     </form>
   {{/filters}}
   {{$body}}
-    <link rel="stylesheet" href="/static/query-total.css?v=63">
+    <link rel="stylesheet" href="/static/query-total.css?v=65">
 
     {{^hasData}}
       <article>
@@ -111,6 +111,148 @@
             <span class="legend-label-icon" aria-hidden="true">A</span>
           </button>
         </div>
+      {{#httpServerDashboard}}
+        <p id="http-server-summary" class="http-server-summary">
+          HTTP requests: {{httpRouteRate}} req/s&nbsp;&nbsp;5xx: {{httpServer5xxRate}} responses/s
+          ({{httpServer5xxPercent}}%)
+        </p>
+        <div class="http-status-grid">
+          <article class="query-total-section" data-chart-id="http-5xx">
+            <header class="chart-section-header">
+              <span>HTTP 5xx
+                <small id="http-5xx-rate" class="chart-rate-centered">{{httpServer5xxRate}} responses/s</small>
+              </span>
+              <button type="button" class="chart-expand-btn" data-chart-zoom="http-5xx" aria-label="Expand HTTP 5xx chart" title="Expand chart">↗</button>
+            </header>
+            <div class="chartjs-wrap http-status-chart-wrap">
+              <canvas id="http-5xx-chart"></canvas>
+              <div id="http-5xx-tooltip" class="chart-html-tooltip" role="tooltip" aria-hidden="true"></div>
+            </div>
+            <div id="http-5xx-range-selection" class="chart-range-selection" hidden>
+              <span id="http-5xx-range-selection-text"></span>
+              <button type="button" id="http-5xx-range-selection-clear">Use preset range</button>
+            </div>
+          </article>
+          <article class="query-total-section" data-chart-id="http-4xx">
+            <header class="chart-section-header">
+              <span>HTTP 4xx
+                <small id="http-4xx-rate" class="chart-rate-centered">{{http4xxRate}} responses/s</small>
+              </span>
+              <button type="button" class="chart-expand-btn" data-chart-zoom="http-4xx" aria-label="Expand HTTP 4xx chart" title="Expand chart">↗</button>
+            </header>
+            <div class="chartjs-wrap http-status-chart-wrap">
+              <canvas id="http-4xx-chart"></canvas>
+              <div id="http-4xx-tooltip" class="chart-html-tooltip" role="tooltip" aria-hidden="true"></div>
+            </div>
+            <div id="http-4xx-range-selection" class="chart-range-selection" hidden>
+              <span id="http-4xx-range-selection-text"></span>
+              <button type="button" id="http-4xx-range-selection-clear">Use preset range</button>
+            </div>
+          </article>
+          <article class="query-total-section" data-chart-id="http-2xx">
+            <header class="chart-section-header">
+              <span>HTTP 2xx
+                <small id="http-2xx-rate" class="chart-rate-centered">{{http2xxRate}} responses/s</small>
+              </span>
+              <button type="button" class="chart-expand-btn" data-chart-zoom="http-2xx" aria-label="Expand HTTP 2xx chart" title="Expand chart">↗</button>
+            </header>
+            <div class="chartjs-wrap http-status-chart-wrap">
+              <canvas id="http-2xx-chart"></canvas>
+              <div id="http-2xx-tooltip" class="chart-html-tooltip" role="tooltip" aria-hidden="true"></div>
+            </div>
+            <div id="http-2xx-range-selection" class="chart-range-selection" hidden>
+              <span id="http-2xx-range-selection-text"></span>
+              <button type="button" id="http-2xx-range-selection-clear">Use preset range</button>
+            </div>
+          </article>
+        </div>
+        <div class="http-errors-by-route-grid">
+          <article class="query-total-section" data-chart-id="http-errors-by-route">
+            <header class="chart-section-header">
+              <span>HTTP 4xx / 5xx by route</span>
+              <button type="button" class="chart-expand-btn" data-chart-zoom="http-errors-by-route" aria-label="Expand HTTP errors by route chart" title="Expand chart">↗</button>
+            </header>
+            <div class="chartjs-wrap">
+              <canvas id="http-errors-by-route-chart"></canvas>
+              <div id="http-errors-by-route-tooltip" class="chart-html-tooltip" role="tooltip" aria-hidden="true"></div>
+            </div>
+            <div id="http-errors-by-route-legend" class="top-chart-legend timer-dashboard-legend http-server-legend"
+                 data-label-state="httpErrorRouteLabels"
+                 aria-label="HTTP error route legend"></div>
+            <div id="http-errors-by-route-range-selection" class="chart-range-selection" hidden>
+              <span id="http-errors-by-route-range-selection-text"></span>
+              <button type="button" id="http-errors-by-route-range-selection-clear">Use preset range</button>
+            </div>
+          </article>
+        </div>
+        <div class="web-api-grid http-server-grid">
+          <article class="query-total-section" data-chart-id="http-route-total">
+            <header class="chart-section-header" role="toolbar" aria-label="HTTP server route chart controls">
+              <span class="chart-title">HTTP time by route
+                <small id="http-route-total-rate" class="chart-rate-centered">{{httpRouteRate}} req/s&nbsp;&nbsp;load: {{httpRouteLoad}}</small>
+              </span>
+              <button type="button" class="chart-expand-btn" data-chart-zoom="http-route-total" aria-label="Expand HTTP server route chart" title="Expand chart">↗</button>
+              <span class="chart-control-group chart-mode-tabs chart-controls-start">
+                <button type="button" id="http-route-chart-type-bar" class="chart-type-btn" aria-pressed="true">Bars</button>
+                <button type="button" id="http-route-chart-type-line" class="chart-type-btn" aria-pressed="false">Lines</button>
+              </span>
+            </header>
+            <div class="chartjs-wrap">
+              <canvas id="http-route-chart"></canvas>
+              <div id="http-route-total-tooltip" class="chart-html-tooltip" role="tooltip" aria-hidden="true"></div>
+            </div>
+            <div class="top-chart-legend timer-dashboard-legend http-server-legend"
+                 data-label-state="httpRouteTotalLabels" aria-label="HTTP server route legend">
+              {{#httpRouteGroups}}
+                <button type="button" class="legend-series-toggle timer-dashboard-series-toggle http-route-series-toggle"
+                        data-label="{{.}}" aria-pressed="true" aria-label="Toggle {{.}}" title="{{.}}">
+                  <span class="legend-swatch"></span>
+                  <span class="legend-label">{{.}}</span>
+                </button>
+              {{/httpRouteGroups}}
+            </div>
+            <div id="http-route-range-selection" class="chart-range-selection" hidden>
+              <span id="http-route-range-selection-text"></span>
+              <button type="button" id="http-route-range-selection-clear">Use preset range</button>
+            </div>
+          </article>
+          <article class="query-total-section" data-chart-id="http-route-statistics">
+            <header class="chart-section-header" role="toolbar" aria-label="HTTP server route statistics controls">
+              <span>HTTP server route statistics</span>
+              <button type="button" class="chart-expand-btn" data-chart-zoom="http-route-statistics" aria-label="Expand HTTP server route statistics chart" title="Expand chart">↗</button>
+              <span class="chart-control-group chart-mode-tabs chart-controls-start">
+                <button type="button" id="http-route-mean-mode-both" class="chart-type-btn" aria-pressed="true">Mean + Max</button>
+                <button type="button" id="http-route-mean-mode-only" class="chart-type-btn" aria-pressed="false">Mean</button>
+                <button type="button" id="http-route-mean-mode-max" class="chart-type-btn" aria-pressed="false">Max</button>
+                <button type="button" id="http-route-mean-mode-count" class="chart-type-btn" aria-pressed="false">Count</button>
+              </span>
+              <span id="http-route-mean-view-group" class="chart-control-group chart-mode-tabs">
+                <button type="button" id="http-route-mean-view-dots" class="chart-type-btn" aria-pressed="true">Dots</button>
+                <button type="button" id="http-route-mean-view-lines" class="chart-type-btn" aria-pressed="false">Lines</button>
+              </span>
+              <label id="http-route-mean-scale-group" class="chart-scale-toggle">
+                <input type="checkbox" id="http-route-mean-scale-log" aria-label="Use logarithmic scale">
+                Log scale
+              </label>
+            </header>
+            <div class="chartjs-wrap">
+              <canvas id="http-route-mean-max-chart"></canvas>
+              <div id="http-route-mean-max-tooltip" class="chart-html-tooltip" role="tooltip" aria-hidden="true"></div>
+            </div>
+            <div class="top-chart-legend timer-dashboard-legend http-server-legend"
+                 data-label-state="httpRouteStatisticsLabels" aria-label="HTTP server route statistics legend">
+              {{#httpRouteGroups}}
+                <button type="button" class="legend-series-toggle timer-dashboard-series-toggle http-route-series-toggle"
+                        data-label="{{.}}" aria-pressed="true" aria-label="Toggle {{.}}" title="{{.}}">
+                  <span class="legend-swatch"></span>
+                  <span class="legend-label">{{.}}</span>
+                </button>
+              {{/httpRouteGroups}}
+            </div>
+          </article>
+        </div>
+      {{/httpServerDashboard}}
+
       {{#webApiDashboard}}
         <div class="web-api-grid web-api-primary-grid">
           <article class="query-total-section" data-chart-id="web-api-total">
@@ -527,6 +669,14 @@
     <script type="application/json" id="web-api-mean-data">{{{webApiMeanJson}}}</script>
     <script type="application/json" id="web-api-max-data">{{{webApiMaxJson}}}</script>
     <script type="application/json" id="web-api-count-data">{{{webApiCountJson}}}</script>
+    <script type="application/json" id="http-route-data">{{{httpRouteJson}}}</script>
+    <script type="application/json" id="http-route-mean-data">{{{httpRouteMeanJson}}}</script>
+    <script type="application/json" id="http-route-max-data">{{{httpRouteMaxJson}}}</script>
+    <script type="application/json" id="http-route-count-data">{{{httpRouteCountJson}}}</script>
+    <script type="application/json" id="http-2xx-data">{{{http2xxJson}}}</script>
+    <script type="application/json" id="http-4xx-data">{{{http4xxJson}}}</script>
+    <script type="application/json" id="http-5xx-data">{{{http5xxJson}}}</script>
+    <script type="application/json" id="http-errors-by-route-data">{{{httpErrorsByRouteJson}}}</script>
     <script type="application/json" id="jvm-memory-data">{{{jvmMemoryJson}}}</script>
     <script type="application/json" id="jvm-cpu-data">{{{jvmCpuJson}}}</script>
     <script type="application/json" id="jvm-gc-time-data">{{{jvmGcTimeJson}}}</script>
@@ -541,12 +691,14 @@
     <script type="application/json" id="component-count-data">{{{appComponentCountJson}}}</script>
     <script src="/static/vendor/chart.umd.min.js"></script>
     <script src="/static/dashboard-charts.js?v=20"></script>
-    <script src="/static/query-total.js?v=35"></script>
+    <script src="/static/query-total.js?v=37"></script>
     <script src="/static/datasource-pool.js?v=10"></script>
     <script src="/static/datasource-pool-timing.js?v=10"></script>
-    <script src="/static/web-api.js?v=14"></script>
-    <script src="/static/web-api.js?v=14" data-dashboard="dml"></script>
-    <script src="/static/web-api.js?v=14" data-dashboard="component"></script>
+    <script src="/static/web-api.js?v=15"></script>
+    <script src="/static/web-api.js?v=15" data-dashboard="http-route"></script>
+    <script src="/static/http-server.js?v=2"></script>
+    <script src="/static/web-api.js?v=15" data-dashboard="dml"></script>
+    <script src="/static/web-api.js?v=15" data-dashboard="component"></script>
     <script src="/static/series-table.js?v=7"></script>
     <script src="/static/jvm.js?v=41"></script>
   {{/body}}

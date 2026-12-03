@@ -30,8 +30,12 @@ The `/ux/top` page always includes the query dashboard. When the selected
 application enables them in `DApp.config`, it can also include the predefined
 datasource-pool chart for `datasource.pool.size`, the Web API timer dashboard,
 the DML timer dashboard for `ebean.dml`, the application-component timer
-dashboard for `app.component`, or JVM charts. Applications without an optional
-dashboard flag do not get its chart section.
+dashboard for `app.component`, the HTTP server dashboard for
+`web.server.request`, or JVM charts. The HTTP server dashboard shows separate
+compact 5xx, 4xx, and grouped 2xx response trends, then a top-series breakdown
+of 4xx/5xx responses by method, route, and exact status. Route timing retains
+the mean/max/count statistics; response charts show counts only. Applications
+without an optional dashboard flag do not get its chart section.
 
 The JVM section shows memory and CPU alongside stacked GC time (milliseconds)
 and collection-count charts, grouped by pod and GC type (`Young`, `Concurrent`,

@@ -16,6 +16,7 @@ import org.ebean.monitor.v1.model.MetricTimeseriesTop;
 import org.ebean.monitor.v1.model.MetricTimeseriesTopSeries;
 import org.ebean.monitor.v1.model.TopGroup;
 import org.ebean.monitor.v1.web.V1QueryService;
+import org.ebean.monitor.v1.web.V1QueryService.HttpServerMetricGroup;
 import org.ebean.monitor.v1.web.V1QueryService.MetricSeriesTablePage;
 import org.ebean.monitor.v1.web.V1QueryService.MetricSeriesTableRow;
 import org.ebean.monitor.web.RangeOptions.RangeOption;
@@ -93,7 +94,15 @@ public class UIQueryTotalController {
                         ChartData datasourcePool, ChartData datasourcePoolTiming,
                         boolean webApiDashboard, List<String> webApiGroups,
                         ChartData webApi, ChartData webApiMean, ChartData webApiMax,
-                        ChartData webApiCount, boolean jvmDashboard, ChartData jvmMemory,
+                        ChartData webApiCount, boolean httpServerDashboard,
+                        List<String> httpRouteGroups, ChartData httpRoute, ChartData httpRouteMean,
+                        ChartData httpRouteMax, ChartData httpRouteCount,
+                        List<String> httpErrorRouteGroups, ChartData http2xx, ChartData http4xx,
+                        ChartData http5xx, ChartData httpErrorsByRoute,
+                        String httpRouteRate, String httpRouteLoad,
+                        String http2xxRate, String http4xxRate, String httpServer5xxRate,
+                        String httpServer5xxPercent,
+                        boolean jvmDashboard, ChartData jvmMemory,
                         ChartData jvmCpu, ChartData jvmGcTime, ChartData jvmGcCount,
                         String queryRate, String webApiRate,
                         String queryLoad, String webApiLoad, boolean dmlDashboard,
@@ -420,6 +429,48 @@ public class UIQueryTotalController {
     final String webApiRate = formatRate(webApiExecutions / elapsedSeconds);
     final String queryLoad = formatRate(totalMicros / 1_000_000d / elapsedSeconds);
     final String webApiLoad = formatRate(webApiMicros / 1_000_000d / elapsedSeconds);
+    final boolean httpServerDashboard = service.isHttpServerDashboardEnabled(selectedApp);
+    final MetricTimeseriesTop httpRouteData = httpServerDashboard
+      ? httpServerTimeseries(selectedApp, HttpServerMetricGroup.ROUTE, selectedEnv, from, to, windowMinutes)
+      : MetricTimeseriesTop.builder().series(List.of()).build();
+    final MetricTimeseriesTop httpStatusClassData = httpServerDashboard
+      ? httpServerTimeseries(selectedApp, HttpServerMetricGroup.STATUS_CLASS, selectedEnv, from, to, windowMinutes)
+      : MetricTimeseriesTop.builder().series(List.of()).build();
+    final MetricTimeseriesTop httpErrorRouteData = httpServerDashboard
+      ? httpServerTimeseries(selectedApp, HttpServerMetricGroup.ERROR_ROUTE_STATUS,
+        selectedEnv, from, to, windowMinutes)
+      : MetricTimeseriesTop.builder().series(List.of()).build();
+    final ChartData httpRoute = httpServerDashboard
+      ? timerChartData(httpRouteData, "total") : emptyDataChart();
+    final ChartData httpRouteMean = httpServerDashboard
+      ? timerChartData(httpRouteData, "mean") : emptyDataChart();
+    final ChartData httpRouteMax = httpServerDashboard
+      ? timerChartData(httpRouteData, "max") : emptyDataChart();
+    final ChartData httpRouteCount = httpServerDashboard
+      ? timerChartData(httpRouteData, "count") : emptyDataChart();
+    final ChartData http2xx = httpStatusClassChartData(httpStatusClassData, "2xx");
+    final ChartData http4xx = httpStatusClassChartData(httpStatusClassData, "4xx");
+    final ChartData http5xx = httpStatusClassChartData(httpStatusClassData, "5xx");
+    final ChartData httpErrorsByRoute = httpServerDashboard
+      ? timerChartData(httpErrorRouteData, "count", true) : emptyDataChart();
+    final List<String> httpRouteGroups = httpRouteData.series().stream()
+      .map(MetricTimeseriesTopSeries::group).toList();
+    final List<String> httpErrorRouteGroups = httpErrorRouteData.series().stream()
+      .map(MetricTimeseriesTopSeries::group).toList();
+    final long httpRouteExecutions = metricCount(httpRouteData);
+    final long httpStatusExecutions = metricCount(httpStatusClassData);
+    final long http2xxExecutions = metricCount(httpStatusClassData, "2xx");
+    final long http4xxExecutions = metricCount(httpStatusClassData, "4xx");
+    final long httpServer5xxExecutions = metricCount(httpStatusClassData, "5xx");
+    final long httpRouteMicros = httpRouteData.series().stream()
+      .mapToLong(MetricTimeseriesTopSeries::totalMicros).sum();
+    final String httpRouteRate = formatRate(httpRouteExecutions / elapsedSeconds);
+    final String httpRouteLoad = formatRate(httpRouteMicros / 1_000_000d / elapsedSeconds);
+    final String http2xxRate = formatHttpRate(http2xxExecutions / elapsedSeconds);
+    final String http4xxRate = formatHttpRate(http4xxExecutions / elapsedSeconds);
+    final String httpServer5xxRate = formatHttpRate(httpServer5xxExecutions / elapsedSeconds);
+    final String httpServer5xxPercent = formatRate(httpStatusExecutions == 0L
+      ? 0d : 100d * httpServer5xxExecutions / httpStatusExecutions);
     final boolean dmlDashboard = service.isDmlDashboardEnabled(selectedApp);
     final MetricTimeseriesTop dmlData = dmlDashboard
       ? timerTimeseries(selectedApp, DML_METRIC_NAME, selectedEnv, from, to, windowMinutes)
@@ -472,12 +523,18 @@ public class UIQueryTotalController {
 
     final boolean hasData = hasDashboardData(queryData, datasourcePool, datasourcePoolTiming,
       webApi, webApiMean, webApiMax, webApiCount, jvmMemory, jvmCpu, jvmGcTime, jvmGcCount,
+      httpRoute, httpRouteMean, httpRouteMax, httpRouteCount,
+      http2xx, http4xx, http5xx, httpErrorsByRoute,
       dml, dmlMean, dmlMax, dmlCount, appComponent, appComponentMean,
       appComponentMax, appComponentCount);
     return new QueryTotalData(hasData, queryDashboard, chartData, meanMaxMean, meanMaxMax,
       meanMaxCount, topByTime, topByMean,
       showTopRankings, legend, datasourcePoolDashboard, datasourcePool, datasourcePoolTiming,
       webApiDashboard, webApiGroups, webApi, webApiMean, webApiMax, webApiCount,
+      httpServerDashboard, httpRouteGroups, httpRoute, httpRouteMean, httpRouteMax, httpRouteCount,
+      httpErrorRouteGroups, http2xx, http4xx, http5xx, httpErrorsByRoute,
+      httpRouteRate, httpRouteLoad, http2xxRate, http4xxRate,
+      httpServer5xxRate, httpServer5xxPercent,
       jvmDashboard, jvmMemory, jvmCpu, jvmGcTime, jvmGcCount, queryRate, webApiRate,
       queryLoad, webApiLoad, dmlDashboard, dmlGroups, dml, dmlMean, dmlMax, dmlCount, dmlRate, dmlLoad,
       appComponentDashboard, appComponentGroups, appComponent, appComponentMean,
@@ -509,7 +566,13 @@ public class UIQueryTotalController {
       data.datasourcePoolDashboard(), toChartJson(data.datasourcePool()),
       toChartJson(data.datasourcePoolTiming()), data.webApiDashboard(), data.webApiGroups(),
       toChartJson(data.webApi()), toChartJson(data.webApiMean()), toChartJson(data.webApiMax()),
-      toChartJson(data.webApiCount()), data.jvmDashboard(), toChartJson(data.jvmMemory()),
+      toChartJson(data.webApiCount()), data.httpServerDashboard(), data.httpRouteGroups(),
+      toChartJson(data.httpRoute()), toChartJson(data.httpRouteMean()), toChartJson(data.httpRouteMax()),
+      toChartJson(data.httpRouteCount()), data.httpErrorRouteGroups(),
+      toChartJson(data.http2xx()), toChartJson(data.http4xx()), toChartJson(data.http5xx()),
+      toChartJson(data.httpErrorsByRoute()), data.httpRouteRate(), data.httpRouteLoad(),
+      data.http2xxRate(), data.http4xxRate(), data.httpServer5xxRate(),
+      data.httpServer5xxPercent(), data.jvmDashboard(), toChartJson(data.jvmMemory()),
       toChartJson(data.jvmCpu()), toChartJson(data.jvmGcTime()), toChartJson(data.jvmGcCount()),
       data.queryRate(), data.webApiRate(), data.queryLoad(), data.webApiLoad(),
       data.dmlDashboard(), data.dmlGroups(), toChartJson(data.dml()), toChartJson(data.dmlMean()),
@@ -527,6 +590,10 @@ public class UIQueryTotalController {
       emptyChartJson(), false,
       List.of(), false, emptyChartJson(), emptyChartJson(),
       false, List.of(), emptyChartJson(), emptyChartJson(), emptyChartJson(), emptyChartJson(), false,
+      List.of(), emptyChartJson(), emptyChartJson(), emptyChartJson(), emptyChartJson(),
+      List.of(), emptyChartJson(), emptyChartJson(), emptyChartJson(), emptyChartJson(),
+      "-", "-", "-", "-", "-", "-",
+      false,
       emptyChartJson(), emptyChartJson(), emptyChartJson(), emptyChartJson(),
       "-", "-", "-", "-", false, List.of(), emptyChartJson(), emptyChartJson(), emptyChartJson(),
       emptyChartJson(), "-", "-", false, List.of(), emptyChartJson(), emptyChartJson(),
@@ -543,6 +610,29 @@ public class UIQueryTotalController {
     }
     return service.getTopAppMetricsTimeseries(app, metricName, null, null, "total",
       windowMinutes, null, SERIES_LIMIT, null, selectedEnv);
+  }
+
+  private MetricTimeseriesTop httpServerTimeseries(String app, HttpServerMetricGroup group, String env,
+                                                   @Nullable Instant from, @Nullable Instant to,
+                                                   long windowMinutes) {
+    final String selectedEnv = env.isBlank() ? null : env;
+    if (from != null) {
+      return service.getHttpServerMetricsTimeseries(app, group, SERIES_LIMIT, selectedEnv, from, to);
+    }
+    return service.getHttpServerMetricsTimeseries(app, group, windowMinutes, SERIES_LIMIT, selectedEnv);
+  }
+
+  private static long metricCount(MetricTimeseriesTop data) {
+    return data.series().stream()
+      .mapToLong(series -> series.buckets().stream().mapToLong(MetricTimeBucket::count).sum())
+      .sum();
+  }
+
+  private static long metricCount(MetricTimeseriesTop data, String group) {
+    return data.series().stream()
+      .filter(series -> group.equals(series.group()))
+      .mapToLong(series -> series.buckets().stream().mapToLong(MetricTimeBucket::count).sum())
+      .sum();
   }
 
   private ChartData gaugeChartData(MetricTimeseriesTop data) {
@@ -634,6 +724,10 @@ public class UIQueryTotalController {
   }
 
   private ChartData timerChartData(MetricTimeseriesTop data, String mode) {
+    return timerChartData(data, mode, false);
+  }
+
+  private ChartData timerChartData(MetricTimeseriesTop data, String mode, boolean httpStatusColors) {
     if (data.series().isEmpty()) {
       return emptyDataChart();
     }
@@ -655,9 +749,19 @@ public class UIQueryTotalController {
           default -> bucket.total() / 1000L / data.bucketMinutes();
         };
       }).toList();
-      datasets.add(new ChartData.ChartDataset(series.group(), values, Palette.colorFor(colorIndex++)));
+      final String color = httpStatusColors
+        ? Palette.httpStatusColor(series.group())
+        : Palette.colorFor(colorIndex++);
+      datasets.add(new ChartData.ChartDataset(series.group(), values, color));
     }
     return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
+  }
+
+  private ChartData httpStatusClassChartData(MetricTimeseriesTop data, String statusClass) {
+    final ChartData allClasses = timerChartData(data, "count", true);
+    return new ChartData(allClasses.labels(), allClasses.timestamps(),
+      allClasses.datasets().stream().filter(dataset -> statusClass.equals(dataset.label())).toList(),
+      allClasses.bucketMinutes());
   }
 
   private ChartData jvmMemoryChartData(String app, String env, @Nullable Instant from,
@@ -880,6 +984,8 @@ public class UIQueryTotalController {
     final ChartData empty = emptyDataChart();
     return new QueryTotalData(false, false, empty, empty, empty, empty, empty, empty, false, List.of(),
       false, empty, empty, false, List.of(), empty, empty, empty, empty,
+      false, List.of(), empty, empty, empty, empty, List.of(), empty, empty, empty, empty,
+      "-", "-", "-", "-", "-", "-",
       false, empty, empty, empty, empty, "-", "-", "-", "-", false, List.of(), empty, empty, empty, empty, "-", "-",
       false, List.of(), empty, empty, empty, empty, "-", "-");
   }
@@ -1003,5 +1109,9 @@ public class UIQueryTotalController {
 
   private static String formatRate(double value) {
     return String.format(Locale.US, "%,.2f", value);
+  }
+
+  private static String formatHttpRate(double value) {
+    return String.format(Locale.US, "%,.4f", value);
   }
 }

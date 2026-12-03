@@ -14,10 +14,11 @@ public record IndexView(
   /** One application and its environment-specific Top dashboard links. */
   public record AppLink(String name, String topUrl, List<EnvLink> envs,
                         String queryConfigUrl, String datasourcePoolConfigUrl,
-                        String webApiConfigUrl, String jvmConfigUrl,
+                        String webApiConfigUrl, String httpServerConfigUrl, String jvmConfigUrl,
                         String dmlConfigUrl, String appComponentConfigUrl,
                         boolean queryEnabled, boolean datasourcePoolEnabled, boolean webApiEnabled,
-                        boolean jvmEnabled, boolean dmlEnabled, boolean appComponentEnabled) {
+                        boolean httpServerEnabled, boolean jvmEnabled,
+                        boolean dmlEnabled, boolean appComponentEnabled) {
   }
 
   public record EnvLink(String name, String topUrl) {

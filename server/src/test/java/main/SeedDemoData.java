@@ -90,6 +90,21 @@ public class SeedDemoData {
   private record AppComponentSpec(String label, double weight, long meanMicros, Integer batchHourUtc) {
   }
 
+  private record HttpServerMetricSpec(String method, String route, String status, long meanMicros) {
+    String key() {
+      return method + " " + route + " " + status;
+    }
+  }
+
+  private static final List<HttpServerMetricSpec> HTTP_SERVER_METRICS = List.of(
+    new HttpServerMetricSpec("GET", "/orders", "200", 25_000L),
+    new HttpServerMetricSpec("GET", "/orders", "500", 150_000L),
+    new HttpServerMetricSpec("POST", "/orders", "201", 55_000L),
+    new HttpServerMetricSpec("GET", "/customers", "200", 18_000L),
+    new HttpServerMetricSpec("GET", "/customers", "401", 35_000L),
+    new HttpServerMetricSpec("GET", "/customers", "503", 300_000L)
+  );
+
   private static final List<LabelSpec> LABELS = List.of(
     new LabelSpec("Customer.findList", "Customer", 6.0, 15_000L, null, List.of(
       new HashSpec("idx", "CustomerRepository.java:41", 0.7, 0.85,
@@ -278,6 +293,7 @@ public class SeedDemoData {
     DApp app = findOrCreateApp();
     app.setDatasourcePoolDashboardEnabled(true);
     app.setWebApiDashboardEnabled(true);
+    app.setHttpServerDashboardEnabled(true);
     app.setJvmDashboardEnabled(true);
     app.setDmlDashboardEnabled(true);
     app.setAppComponentDashboardEnabled(true);
@@ -289,6 +305,7 @@ public class SeedDemoData {
     Map<String, DAppMetric> poolMetrics = findOrCreatePoolMetrics(app);
     Map<String, DAppMetric> poolTimingMetrics = findOrCreatePoolTimingMetrics(app);
     Map<String, DAppMetric> webApiMetrics = findOrCreateWebApiMetrics(app);
+    Map<String, DAppMetric> httpServerMetrics = findOrCreateHttpServerMetrics(app);
     Map<String, DAppMetric> appComponentMetrics = findOrCreateAppComponentMetrics(app);
     Map<String, DAppMetric> jvmMetrics = findOrCreateJvmMetrics(app);
     List<DAppPod> jvmPods = findOrCreateJvmPods(app);
@@ -311,6 +328,12 @@ public class SeedDemoData {
       env, app, webApiMetrics);
     seedWebApi("timed_m60", roundDown(now.minus(7, ChronoUnit.DAYS), 60), now, 60,
       env, app, webApiMetrics);
+    int httpServerM1 = seedHttpServer("timed_m1", roundDown(now.minus(4, ChronoUnit.HOURS), 1), now, 1,
+      env, app, httpServerMetrics);
+    int httpServerM10 = seedHttpServer("timed_m10", roundDown(now.minus(2, ChronoUnit.DAYS), 10), now, 10,
+      env, app, httpServerMetrics);
+    int httpServerM60 = seedHttpServer("timed_m60", roundDown(now.minus(7, ChronoUnit.DAYS), 60), now, 60,
+      env, app, httpServerMetrics);
     int dmlM1 = seedDml("timed_m1", roundDown(now.minus(4, ChronoUnit.HOURS), 1), now, 1,
       env, app, dmlMetrics);
     int dmlM10 = seedDml("timed_m10", roundDown(now.minus(2, ChronoUnit.DAYS), 10), now, 10,
@@ -340,6 +363,8 @@ public class SeedDemoData {
       + " dml_m1:" + dmlM1 + " dml_m10:" + dmlM10 + " dml_m60:" + dmlM60
       + " app_component_m1:" + appComponentM1 + " app_component_m10:" + appComponentM10
       + " app_component_m60:" + appComponentM60
+      + " http_server_m1:" + httpServerM1 + " http_server_m10:" + httpServerM10
+      + " http_server_m60:" + httpServerM60
       + " jvm:" + jvm
       + " query_plan:" + plans + " rows");
     System.out.println("View at http://localhost:8091/ux/top?app=" + APP_NAME + "&range=30m");
@@ -463,6 +488,23 @@ public class SeedDemoData {
       }
       db.save(metric);
       result.put(label, metric);
+    }
+    return result;
+  }
+
+  private Map<String, DAppMetric> findOrCreateHttpServerMetrics(DApp app) {
+    var result = new LinkedHashMap<String, DAppMetric>();
+    for (HttpServerMetricSpec spec : HTTP_SERVER_METRICS) {
+      String key = "seed-http-server-" + spec.method().toLowerCase() + "-"
+        + spec.route().replace('/', '-').substring(1) + "-" + spec.status();
+      DAppMetric metric = db.find(DAppMetric.class)
+        .where().eq("app", app).eq("key", key).findOne();
+      if (metric == null) {
+        metric = new DAppMetric(app, key, "web.server.request",
+          Map.of("method", spec.method(), "route", spec.route(), "status", spec.status()), false);
+      }
+      db.save(metric);
+      result.put(spec.key(), metric);
     }
     return result;
   }
@@ -738,6 +780,44 @@ public class SeedDemoData {
             .setParameter("mean", mean)
             .setParameter("max", mean * 2L)
             .setParameter("total", total)
+            .execute();
+          inserted++;
+        }
+      }
+      txn.commit();
+    }
+    return inserted;
+  }
+
+  private int seedHttpServer(String table, Instant from, Instant to, int bucketMinutes,
+                             DEnv env, DApp app, Map<String, DAppMetric> metrics) {
+    String sql = "insert into ebean_insight." + table
+      + " (event_time, metric_id, env_id, app_id, count, mean, max, total)"
+      + " values (:eventTime, :metricId, :envId, :appId, :count, :mean, :max, :total)";
+    int inserted = 0;
+    try (Transaction txn = db.beginTransaction()) {
+      txn.setBatchMode(true);
+      for (Instant t = from; !t.isAfter(to); t = t.plus(bucketMinutes, ChronoUnit.MINUTES)) {
+        int minute = t.atZone(ZoneOffset.UTC).getMinute();
+        for (HttpServerMetricSpec spec : HTTP_SERVER_METRICS) {
+          long count = switch (spec.status()) {
+            case "500" -> minute % 23 == 0 ? 1L : 0L;
+            case "503" -> minute % 47 == 0 ? 1L : 0L;
+            case "401" -> minute % 11 == 0 ? 2L : 0L;
+            case "201" -> 6L + minute % 4;
+            default -> spec.route().equals("/orders")
+              ? 35L + minute % 13 : 18L + minute % 9;
+          };
+          long mean = spec.meanMicros();
+          db.sqlUpdate(sql)
+            .setParameter("eventTime", t)
+            .setParameter("metricId", metrics.get(spec.key()).getId())
+            .setParameter("envId", env.getId())
+            .setParameter("appId", app.getId())
+            .setParameter("count", count)
+            .setParameter("mean", mean)
+            .setParameter("max", mean * 2L)
+            .setParameter("total", mean * count)
             .execute();
           inserted++;
         }

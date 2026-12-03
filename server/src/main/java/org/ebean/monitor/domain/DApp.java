@@ -24,6 +24,7 @@ public class DApp extends BaseDomain {
   private static final String QUERY_DASHBOARD = "query";
   private static final String DATASOURCE_POOL_DASHBOARD = "datasourcePool";
   private static final String WEB_API_DASHBOARD = "webApi";
+  private static final String HTTP_SERVER_DASHBOARD = "httpServer";
   private static final String JVM_DASHBOARD = "jvm";
   private static final String DML_DASHBOARD = "dml";
   private static final String APP_COMPONENT_DASHBOARD = "appComponent";
@@ -62,6 +63,10 @@ public class DApp extends BaseDomain {
     return isDashboardEnabled(WEB_API_DASHBOARD);
   }
 
+  public boolean isHttpServerDashboardEnabled() {
+    return isDashboardEnabled(HTTP_SERVER_DASHBOARD);
+  }
+
   public boolean isJvmDashboardEnabled() {
     return isDashboardEnabled(JVM_DASHBOARD);
   }
@@ -84,6 +89,10 @@ public class DApp extends BaseDomain {
 
   public void setWebApiDashboardEnabled(boolean enabled) {
     setDashboardEnabled(WEB_API_DASHBOARD, enabled);
+  }
+
+  public void setHttpServerDashboardEnabled(boolean enabled) {
+    setDashboardEnabled(HTTP_SERVER_DASHBOARD, enabled);
   }
 
   public void setJvmDashboardEnabled(boolean enabled) {
