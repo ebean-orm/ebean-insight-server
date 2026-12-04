@@ -1009,7 +1009,8 @@
           hoverBackgroundColor: hoverColor,
           borderWidth: 0,
           barPercentage: 1.0,
-          categoryPercentage: 1.0
+          categoryPercentage: 1.0,
+          maxBarThickness: 20
         }]
       },
       options: {

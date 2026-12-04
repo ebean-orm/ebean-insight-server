@@ -150,4 +150,206 @@
       render();
     });
   });
+
+  const routeDataElement = document.getElementById('http-route-data');
+  let routeColorsByLabel = new Map();
+  if (routeDataElement) {
+    routeColorsByLabel = new Map(JSON.parse(routeDataElement.textContent).datasets.map(function (dataset) {
+      return [dataset.label, dataset.backgroundColor];
+    }));
+  }
+  const routeRankingCharts = [];
+  let rankingHoverLabel = null;
+
+  const updateRankingHover = function (label) {
+    if (rankingHoverLabel === label) {
+      return;
+    }
+    rankingHoverLabel = label;
+    routeRankingCharts.forEach(function (chart) {
+      chart.update('none');
+    });
+  };
+
+  const clearRankingHover = function () {
+    updateRankingHover(null);
+    routeRankingCharts.forEach(function (chart) {
+      chart.setActiveElements([]);
+      chart.update('none');
+    });
+  };
+
+  const rankingElementsAtEvent = function (chart, event, elements) {
+    if (elements.length) {
+      return elements;
+    }
+    const meta = chart.getDatasetMeta(0);
+    let closestIndex = -1;
+    let closestDistance = Infinity;
+    meta.data.forEach(function (bar, index) {
+      const distance = Math.abs(bar.y - event.y);
+      if (distance <= bar.height / 2 && distance < closestDistance) {
+        closestIndex = index;
+        closestDistance = distance;
+      }
+    });
+    return closestIndex < 0 ? [] : [{
+      datasetIndex: 0,
+      index: closestIndex,
+      element: meta.data[closestIndex]
+    }];
+  };
+
+  window.addEventListener('insight-top-data', function (event) {
+    const next = event.detail.httpRoute;
+    if (next) {
+      routeColorsByLabel = new Map(next.datasets.map(function (dataset) {
+        return [dataset.label, dataset.backgroundColor];
+      }));
+    }
+  });
+
+  [
+    {id: 'http-route-top-by-time', dataKey: 'httpRouteTopByTime'},
+    {id: 'http-route-top-by-mean', dataKey: 'httpRouteTopByMean'}
+  ].forEach(function (config) {
+    const dataElement = document.getElementById(config.id + '-data');
+    const canvas = document.getElementById(config.id + '-chart');
+    const chartWrap = canvas ? canvas.closest('.ranking-chart-wrap') : null;
+    if (!dataElement || !canvas || !chartWrap) {
+      return;
+    }
+
+    let data = window.DashboardCharts.localize(JSON.parse(dataElement.textContent));
+    let chart = null;
+
+    const render = function () {
+      if (chart) {
+        const index = routeRankingCharts.indexOf(chart);
+        if (index >= 0) {
+          routeRankingCharts.splice(index, 1);
+        }
+        chart.destroy();
+      }
+      const dataset = data.datasets[0];
+      if (!data.labels.length || !dataset) {
+        chart = null;
+        return;
+      }
+      chartWrap.style.height = (data.labels.length * 22 + 36) + 'px';
+
+      const maxValue = dataset.data.reduce(function (max, value) {
+        return Math.max(max, Number(value) || 0);
+      }, 0);
+      const durationUnit = window.DashboardCharts.durationUnitFor(maxValue);
+      const styles = getComputedStyle(document.documentElement);
+      const compactValue = function (value) {
+        const absolute = Math.abs(value);
+        if (absolute >= 1000000) {
+          return (value / 1000000).toFixed(1).replace(/\.0$/, '') + 'm';
+        }
+        if (absolute >= 1000) {
+          return (value / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+        }
+        return String(Math.round(value));
+      };
+      chart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: dataset.label,
+            data: dataset.data,
+            backgroundColor: styles.getPropertyValue('--insight-ranking-bar').trim(),
+            hoverBackgroundColor: styles.getPropertyValue('--insight-ranking-hover').trim(),
+            borderWidth: 0,
+            barPercentage: 1.0,
+            categoryPercentage: 1.0,
+            maxBarThickness: 20
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          layout: {
+            padding: {left: 68}
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              ticks: {
+                callback: function (value) {
+                  return window.DashboardCharts.compactDuration(value, durationUnit);
+                }
+              }
+            },
+            y: {
+              ticks: {
+                display: false
+              }
+            }
+          },
+          plugins: {
+            legend: {display: false},
+            tooltip: {enabled: false}
+          },
+          onHover: function (event, elements) {
+            const activeElements = rankingElementsAtEvent(this, event, elements);
+            window.DashboardCharts.pointerOnHover(event, activeElements);
+            this.setActiveElements(activeElements);
+            const label = activeElements.length ? data.labels[activeElements[0].index] : null;
+            updateRankingHover(label);
+          },
+          interaction: {mode: 'nearest', intersect: true}
+        },
+        plugins: [{
+          id: 'http-route-ranking-labels',
+          afterDatasetsDraw: function (chart) {
+            const context = chart.ctx;
+            const colors = window.DashboardCharts.themeColors();
+            context.save();
+            context.font = '12px sans-serif';
+            context.fillStyle = colors.text;
+            context.lineJoin = 'round';
+            context.textBaseline = 'middle';
+            chart.getDatasetMeta(0).data.forEach(function (bar, index) {
+              const labelX = bar.base + 8;
+              const valueX = bar.base - 8;
+              const value = compactValue(dataset.data[index]);
+              context.fillText(data.labels[index], labelX, bar.y);
+              context.textAlign = 'right';
+              context.fillText(value, valueX, bar.y);
+              const routeColor = routeColorsByLabel.get(data.labels[index]);
+              if (rankingHoverLabel === data.labels[index] && routeColor) {
+                context.fillStyle = routeColor;
+                const markerSize = 14;
+                context.fillRect(
+                  valueX - context.measureText(value).width - markerSize - 4,
+                  bar.y - markerSize / 2, markerSize, markerSize);
+                context.fillStyle = colors.text;
+              }
+              context.textAlign = 'left';
+            });
+            context.restore();
+          }
+        }]
+      });
+      routeRankingCharts.push(chart);
+    };
+
+    render();
+    window.addEventListener('insight-top-data', function (event) {
+      const next = event.detail[config.dataKey];
+      if (!next) {
+        return;
+      }
+      data = window.DashboardCharts.localize(next);
+      render();
+    });
+    canvas.onmouseleave = clearRankingHover;
+    canvas.onpointerleave = clearRankingHover;
+    window.addEventListener('insight-theme-change', render);
+  });
 })();

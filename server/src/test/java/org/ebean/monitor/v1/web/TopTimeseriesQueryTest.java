@@ -11,6 +11,7 @@ import org.ebean.monitor.v1.MetricsApi;
 import org.ebean.monitor.v1.model.MetricTimeBucket;
 import org.ebean.monitor.v1.model.MetricTimeseriesTop;
 import org.ebean.monitor.v1.model.MetricTimeseriesTopSeries;
+import org.ebean.monitor.v1.model.TopGroup;
 import org.ebean.monitor.v1.web.V1QueryService.MetricSeriesTableRow;
 import org.ebean.monitor.v1.web.V1QueryService.HttpServerMetricGroup;
 import org.junit.jupiter.api.MethodOrderer;
@@ -275,6 +276,18 @@ class TopTimeseriesQueryTest {
       .containsExactlyInAnyOrder("GET /orders", "POST /orders", "GET /customers", "POST /login");
     assertThat(bucketCount(routes, "GET /orders", eventMinute)).isEqualTo(6L);
 
+    final var routesByTime = queryService.topHttpServerRouteMetrics(APP, "total", 10L, 10, ENV);
+    assertThat(routesByTime).extracting(TopGroup::group)
+      .startsWith("GET /orders");
+    final var routesByMean = queryService.topHttpServerRouteMetrics(APP, "mean", 10L, 10, ENV);
+    assertThat(routesByMean).extracting(TopGroup::group)
+      .startsWith("GET /customers");
+    assertThat(routesByMean.getFirst().meanMicros()).isEqualTo(8_000L);
+    assertThat(queryService.topHttpServerRouteMetrics(APP, "mean", 10, ENV,
+      eventMinute.minusSeconds(1), eventMinute.plusSeconds(60)))
+      .extracting(TopGroup::group)
+      .startsWith("GET /customers");
+
     final MetricTimeseriesTop statuses = queryService.getHttpServerMetricsTimeseries(
       APP, HttpServerMetricGroup.STATUS, 10L, 10, ENV);
     assertThat(statuses.series()).extracting(MetricTimeseriesTopSeries::group)
@@ -304,6 +317,7 @@ class TopTimeseriesQueryTest {
     assertThat(dashboard.statusCode()).isEqualTo(200);
     assertThat(dashboard.body())
       .contains("\"httpServerDashboard\":true")
+      .contains("\"showHttpRouteTopRankings\":true")
       .contains("\"httpRouteGroups\"")
       .contains("\"GET /orders\"")
       .contains("\"httpErrorRouteGroups\"")
@@ -324,6 +338,8 @@ class TopTimeseriesQueryTest {
     assertThat(page.statusCode()).isEqualTo(200);
     assertThat(page.body())
       .contains("HTTP time by route")
+      .contains("Top HTTP route by time")
+      .contains("Top HTTP route by mean")
       .contains("HTTP 5xx")
       .contains("HTTP 4xx")
       .contains("HTTP 2xx")
@@ -338,6 +354,19 @@ class TopTimeseriesQueryTest {
       .isLessThan(page.body().indexOf("data-chart-id=\"http-errors-by-route\""));
     assertThat(page.body().indexOf("data-chart-id=\"http-errors-by-route\""))
       .isLessThan(page.body().indexOf("data-chart-id=\"http-route-total\""));
+    assertThat(page.body().indexOf("data-chart-id=\"http-route-statistics\""))
+      .isLessThan(page.body().indexOf("data-chart-id=\"http-route-top-by-time\""));
+    assertThat(page.body().indexOf("data-chart-id=\"http-route-top-by-time\""))
+      .isLessThan(page.body().indexOf("data-chart-id=\"http-route-top-by-mean\""));
+
+    final HttpResponse<String> compactPage = httpClient.request()
+      .path("ux/top?app=" + APP + "&env=" + ENV + "&range=1h&layout=compact")
+      .GET()
+      .asString();
+    assertThat(compactPage.statusCode()).isEqualTo(200);
+    assertThat(compactPage.body())
+      .doesNotContain("Top HTTP route by time")
+      .doesNotContain("Top HTTP route by mean");
 
     final HttpResponse<String> index = httpClient.request().path("ux").GET().asString();
     assertThat(index.statusCode()).isEqualTo(200);

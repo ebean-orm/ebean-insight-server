@@ -670,6 +670,39 @@ public final class V1QueryService {
       TimeWindow.between(from, to), limit, planCapable, env);
   }
 
+  /**
+   * Ranked HTTP server routes over a relative time window.
+   */
+  public List<TopGroup> topHttpServerRouteMetrics(String appName, String orderBy,
+                                                   @Nullable Long sinceMinutes,
+                                                   @Nullable Integer limit,
+                                                   @Nullable String env) {
+    return topHttpServerRouteMetrics(appName, orderBy,
+      TimeWindow.of(sinceMinutes, null, DEFAULT_TOP_WINDOW_MINUTES), limit, env);
+  }
+
+  /**
+   * Ranked HTTP server routes over an absolute time window.
+   */
+  public List<TopGroup> topHttpServerRouteMetrics(String appName, String orderBy,
+                                                   @Nullable Integer limit,
+                                                   @Nullable String env,
+                                                   Instant from, Instant to) {
+    return topHttpServerRouteMetrics(appName, orderBy, TimeWindow.between(from, to), limit, env);
+  }
+
+  private List<TopGroup> topHttpServerRouteMetrics(String appName, String orderBy,
+                                                    TimeWindow window,
+                                                    @Nullable Integer limit,
+                                                    @Nullable String env) {
+    final DApp app = findApp(appName);
+    if (app == null) {
+      return List.of();
+    }
+    return runTopQuery(app, "label", "web.server.request", null, null, null, orderBy,
+      window, null, env, false, clampLimit(limit), SeriesGrouping.HTTP_ROUTE);
+  }
+
   private List<TopGroup> topAppMetrics(String appName, @Nullable String by, @Nullable String name,
                                        @Nullable String label, @Nullable String kind, @Nullable String type,
                                        @Nullable String orderBy, TimeWindow window,
@@ -679,7 +712,8 @@ public final class V1QueryService {
     if (app == null) {
       return List.of();
     }
-    return runTopQuery(app, by, name, label, kind, type, orderBy, window, planCapable, env, false, clampLimit(limit));
+    return runTopQuery(app, by, name, label, kind, type, orderBy,
+      window, planCapable, env, false, clampLimit(limit), null);
   }
 
   public List<TopGroup> topMetrics(@Nullable String by, @Nullable String name,
@@ -689,7 +723,8 @@ public final class V1QueryService {
                                    @Nullable Integer limit, @Nullable Boolean planCapable,
                                    @Nullable String env, @Nullable Boolean allApps) {
     final TimeWindow window = TimeWindow.of(sinceMinutes, sinceHours, DEFAULT_TOP_WINDOW_MINUTES);
-    return runTopQuery(null, by, name, label, kind, type, orderBy, window, planCapable, env, allApps, clampLimit(limit));
+    return runTopQuery(null, by, name, label, kind, type, orderBy,
+      window, planCapable, env, allApps, clampLimit(limit), null);
   }
 
   /**
@@ -1958,7 +1993,8 @@ public final class V1QueryService {
                                      @Nullable String label, @Nullable String kind, @Nullable String type,
                                      @Nullable String orderBy,
                                      TimeWindow window, @Nullable Boolean planCapable,
-                                     @Nullable String env, @Nullable Boolean allApps, int limit) {
+                                     @Nullable String env, @Nullable Boolean allApps, int limit,
+                                     @Nullable SeriesGrouping grouping) {
     final Integer envId = resolveEnvId(env);
     if (envFilterMisses(env, envId)) {
       return List.of();
@@ -1966,7 +2002,7 @@ public final class V1QueryService {
     final String byKey = resolveBy(by);
     final boolean byHash = "hash".equals(byKey);
     final boolean byName = "name".equals(byKey);
-    final boolean byTag = !byHash && !byName;
+    final boolean byTag = !byHash && !byName && grouping == null;
 
     final String sortKey = resolveOrderBy(orderBy);
     final boolean gauge = "value".equals(sortKey);
@@ -1978,8 +2014,10 @@ public final class V1QueryService {
     // GROUP BY expression matches the SELECT expression textually (Postgres
     // cannot match parameterised group-by expressions to the select list).
     final String tagExpr = "m.tags ->> '" + byKey + "'";
-    final String groupExpr = byHash ? "m.id" : byName ? "m.name" : tagExpr;
-    final String grpSelect = byHash ? "m.key" : byName ? "m.name" : tagExpr;
+    final String groupExpr = grouping != null ? grouping.expression
+      : byHash ? "m.id" : byName ? "m.name" : tagExpr;
+    final String grpSelect = grouping != null ? grouping.expression
+      : byHash ? "m.key" : byName ? "m.name" : tagExpr;
 
     // Per-app by default: a name/tag shared by several apps yields one row per
     // app (app_count collapses to 1 so the APP is populated). An app-scoped
@@ -2016,7 +2054,8 @@ public final class V1QueryService {
       + (isBlank(type) ? "" : "  and m.tags ->> 'type' = :type\n")
       + (planCapable == null ? "" : "  and m.plan_capable = :planCapable\n")
       + (envId == null ? "" : "  and t.env_id = :envId\n")
-      + (byTag ? "  and " + tagExpr + " is not null\n" : "")
+      + (grouping != null ? "  and " + grouping.rankFilter + "\n"
+        : byTag ? "  and " + tagExpr + " is not null\n" : "")
       + """
       group by %s
       order by %s desc
@@ -2051,7 +2090,7 @@ public final class V1QueryService {
     if (envId != null) {
       sqlQuery.setParameter("envId", envId);
     }
-    final String byKeyFinal = byKey;
+    final String byKeyFinal = grouping == null ? byKey : "label";
     return sqlQuery.mapTo((rs, _) -> toTopGroup(rs, byKeyFinal, byHash, gauge, minutes)).findList();
   }
 

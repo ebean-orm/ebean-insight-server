@@ -83,7 +83,10 @@ public record QueryTotalView(
   String appComponentMaxJson,
   String appComponentCountJson,
   String appComponentRate,
-  String appComponentLoad
+  String appComponentLoad,
+  boolean showHttpRouteTopRankings,
+  String httpRouteTopByTimeJson,
+  String httpRouteTopByMeanJson
 ) {
 
   /** One row of the shared legend/summary table below the chart. */

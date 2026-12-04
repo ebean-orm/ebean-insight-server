@@ -111,7 +111,9 @@ public class UIQueryTotalController {
                         boolean appComponentDashboard, List<String> appComponentGroups,
                         ChartData appComponent, ChartData appComponentMean,
                         ChartData appComponentMax, ChartData appComponentCount,
-                        String appComponentRate, String appComponentLoad) {
+                        String appComponentRate, String appComponentLoad,
+                        boolean showHttpRouteTopRankings,
+                        ChartData httpRouteTopByTime, ChartData httpRouteTopByMean) {
   }
 
   @Json
@@ -311,6 +313,16 @@ public class UIQueryTotalController {
       windowMinutes, null, SERIES_LIMIT, null, env);
   }
 
+  private List<TopGroup> topHttpRouteMetrics(String app, String orderBy, String selectedEnv,
+                                             @Nullable Instant from, @Nullable Instant to,
+                                             long windowMinutes) {
+    final String env = selectedEnv.isBlank() ? null : selectedEnv;
+    if (from != null) {
+      return service.topHttpServerRouteMetrics(app, orderBy, SERIES_LIMIT, env, from, to);
+    }
+    return service.topHttpServerRouteMetrics(app, orderBy, windowMinutes, SERIES_LIMIT, env);
+  }
+
   private static long windowMinutes(Instant from, Instant to) {
     if (!from.isBefore(to)) {
       throw new BadRequestException("The from timestamp must be before the to timestamp");
@@ -455,6 +467,14 @@ public class UIQueryTotalController {
       ? timerChartData(httpErrorRouteData, "count", true) : emptyDataChart();
     final List<String> httpRouteGroups = httpRouteData.series().stream()
       .map(MetricTimeseriesTopSeries::group).toList();
+    final boolean showHttpRouteTopRankings =
+      httpServerDashboard && !compactLayout && httpRouteData.series().size() > 1;
+    final ChartData httpRouteTopByTime = showHttpRouteTopRankings
+      ? rankingChartData(topHttpRouteMetrics(selectedApp, "total", selectedEnv, from, to, windowMinutes), false)
+      : emptyDataChart();
+    final ChartData httpRouteTopByMean = showHttpRouteTopRankings
+      ? rankingChartData(topHttpRouteMetrics(selectedApp, "mean", selectedEnv, from, to, windowMinutes), true)
+      : emptyDataChart();
     final List<String> httpErrorRouteGroups = httpErrorRouteData.series().stream()
       .map(MetricTimeseriesTopSeries::group).toList();
     final long httpRouteExecutions = metricCount(httpRouteData);
@@ -538,7 +558,8 @@ public class UIQueryTotalController {
       jvmDashboard, jvmMemory, jvmCpu, jvmGcTime, jvmGcCount, queryRate, webApiRate,
       queryLoad, webApiLoad, dmlDashboard, dmlGroups, dml, dmlMean, dmlMax, dmlCount, dmlRate, dmlLoad,
       appComponentDashboard, appComponentGroups, appComponent, appComponentMean,
-      appComponentMax, appComponentCount, appComponentRate, appComponentLoad);
+      appComponentMax, appComponentCount, appComponentRate, appComponentLoad,
+      showHttpRouteTopRankings, httpRouteTopByTime, httpRouteTopByMean);
   }
 
   static boolean hasDashboardData(boolean queryData, ChartData... charts) {
@@ -579,7 +600,9 @@ public class UIQueryTotalController {
       toChartJson(data.dmlMax()), toChartJson(data.dmlCount()), data.dmlRate(), data.dmlLoad(),
       data.appComponentDashboard(), data.appComponentGroups(), toChartJson(data.appComponent()),
       toChartJson(data.appComponentMean()), toChartJson(data.appComponentMax()),
-      toChartJson(data.appComponentCount()), data.appComponentRate(), data.appComponentLoad());
+      toChartJson(data.appComponentCount()), data.appComponentRate(), data.appComponentLoad(),
+      data.showHttpRouteTopRankings(), toChartJson(data.httpRouteTopByTime()),
+      toChartJson(data.httpRouteTopByMean()));
   }
 
   private QueryTotalView emptyView(Breadcrumb breadcrumb, List<App> apps, List<Env> envs,
@@ -597,7 +620,7 @@ public class UIQueryTotalController {
       emptyChartJson(), emptyChartJson(), emptyChartJson(), emptyChartJson(),
       "-", "-", "-", "-", false, List.of(), emptyChartJson(), emptyChartJson(), emptyChartJson(),
       emptyChartJson(), "-", "-", false, List.of(), emptyChartJson(), emptyChartJson(),
-      emptyChartJson(), emptyChartJson(), "-", "-");
+      emptyChartJson(), emptyChartJson(), "-", "-", false, emptyChartJson(), emptyChartJson());
   }
 
   private MetricTimeseriesTop timerTimeseries(String app, String metricName, String env,
@@ -987,7 +1010,7 @@ public class UIQueryTotalController {
       false, List.of(), empty, empty, empty, empty, List.of(), empty, empty, empty, empty,
       "-", "-", "-", "-", "-", "-",
       false, empty, empty, empty, empty, "-", "-", "-", "-", false, List.of(), empty, empty, empty, empty, "-", "-",
-      false, List.of(), empty, empty, empty, empty, "-", "-");
+      false, List.of(), empty, empty, empty, empty, "-", "-", false, empty, empty);
   }
 
   private String toChartJson(ChartData data) {
