@@ -26,7 +26,7 @@
     <avaje-http.version>3.12.1</avaje-http.version>
     <avaje-jex.version>3.5</avaje-jex.version>
     <avaje-jsonb.version>3.16</avaje-jsonb.version>
-    <avaje-openapi.version>1.1</avaje-openapi.version>
+    <avaje-openapi.version>1.2</avaje-openapi.version>
     <avaje-validator.version>2.18</avaje-validator.version>
     <avaje-record-builder.version>1.4</avaje-record-builder.version>
     <picocli.version>4.7.7</picocli.version>
