@@ -237,6 +237,7 @@ per-command forward.
 | `insight changes [--app] [--env] [--hash] [--change-type FIRST\|CHANGED] [--label] [--kind] [--type] [--since-minutes N \| --since-hours N] [-n/--limit N] [-i]` | List recent plan-shape change events (newest first). `--change-type` selects FIRST/CHANGED; `--label`/`--kind`/`--type` filter by the metric's tags. `-i` drives an interactive drill-down: pick a change to diff, then drill into the query (sql/plan/capture/trend). |
 | `insight change <id> [--raw]` | Show one plan-change event: from/to plans and a unified EXPLAIN diff. `--raw` prints only the to-plan EXPLAIN text. |
 | `insight capture [<app>] [<hash>...] [--app] [--hash] [--stdin] [--env]` | Request a fresh plan capture for one or more metric hashes (space or comma separated). `--app`/`--hash` are flag-form alternatives to the positionals; `--stdin` reads additional whitespace/comma/newline-separated hashes from standard input. |
+| `insight describe [QUERY...]` | Search documented API operations and show matching response schemas; without a query, list all operations. |
 | `insight setup <url> [--profile NAME] [--no-login]` | Bootstrap the CLI from a server URL: sets url, fetches auth config, and logs in. |
 | `insight config <set\|get\|unset\|list\|path\|use\|profiles\|which>` | Manage persisted settings. `use <name>` activates a profile; `use --none` deactivates; `profiles` lists available; `which` shows the active one. |
 | `insight reference [COMMAND]` | Print the complete command and option reference; pass a top-level command such as `config` to filter it. |
@@ -247,6 +248,10 @@ per-command forward.
 Every command supports `-h`/`--help`, and the root supports `-V`/`--version`.
 Run `insight reference` for the generated reference, or `insight reference config`
 to show only one top-level command and its subcommands.
+
+The server exposes its OpenAPI document at `/api/openapi.yaml` and
+`/api/openapi.json`. `insight describe` fetches the JSON document using the
+configured URL or port-forward and any cached bearer token.
 
 ## Output format
 

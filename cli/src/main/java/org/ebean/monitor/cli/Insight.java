@@ -1,6 +1,7 @@
 package org.ebean.monitor.cli;
 
 import java.net.URI;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -26,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 final class Insight implements AutoCloseable {
 
   private final @Nullable SupervisedForwarder forwarder;
+  private final HttpClient http;
   final PlansApiHttpClient plans;
   final AppsApiHttpClient apps;
   final EnvsApiHttpClient envs;
@@ -33,6 +35,7 @@ final class Insight implements AutoCloseable {
 
   private Insight(@Nullable SupervisedForwarder forwarder, HttpClient http) {
     this.forwarder = forwarder;
+    this.http = http;
     this.plans = new PlansApiHttpClient(http);
     this.apps = new AppsApiHttpClient(http);
     this.envs = new EnvsApiHttpClient(http);
@@ -81,6 +84,14 @@ final class Insight implements AutoCloseable {
     }
 
     return new Insight(forwarder, builder.build());
+  }
+
+  HttpResponse<String> getOpenApiJson() {
+    return http.request()
+        .path("api/openapi.json")
+        .requestTimeout(Duration.ofSeconds(30))
+        .header("Accept", "application/json")
+        .GET().asString();
   }
 
   @Override

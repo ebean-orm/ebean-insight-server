@@ -11,7 +11,7 @@ class MetricCommandsParseTest {
   @Test
   void rootCommand_registersNewSubcommands() {
     var spec = new CommandLine(new InsightCli()).getCommandSpec();
-    assertThat(spec.subcommands()).containsKeys("top", "metrics", "metric", "missing-plans");
+    assertThat(spec.subcommands()).containsKeys("top", "metrics", "metric", "missing-plans", "describe");
   }
 
   @Test

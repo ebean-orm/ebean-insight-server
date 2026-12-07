@@ -73,6 +73,36 @@
               <nullableAnnotation>NONE</nullableAnnotation>
             </configuration>
           </execution>
+          <execution>
+            <id>openapi-yaml-resource</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>combine</goal>
+            </goals>
+            <configuration>
+              <inputSpecs>
+                <inputSpec>${project.basedir}/src/main/openapi/v1.yaml</inputSpec>
+              </inputSpecs>
+              <outputFile>${project.build.outputDirectory}/openapi.yaml</outputFile>
+              <title>ebean-insight v1 API</title>
+              <version>1.0.0</version>
+            </configuration>
+          </execution>
+          <execution>
+            <id>openapi-json-resource</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>combine</goal>
+            </goals>
+            <configuration>
+              <inputSpecs>
+                <inputSpec>${project.basedir}/src/main/openapi/v1.yaml</inputSpec>
+              </inputSpecs>
+              <outputFile>${project.build.outputDirectory}/openapi.json</outputFile>
+              <title>ebean-insight v1 API</title>
+              <version>1.0.0</version>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
 

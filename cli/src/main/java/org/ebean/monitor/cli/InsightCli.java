@@ -34,6 +34,7 @@ import picocli.CommandLine.Command;
         LoginCommand.class,
         LogoutCommand.class,
         WhoamiCommand.class,
+        DescribeCommand.class,
         ReferenceCommand.class
     },
     footerHeading = "%nGetting started:%n",
@@ -70,6 +71,7 @@ import picocli.CommandLine.Command;
         "  insight plans --app <app> --env <env>        # recently captured plans",
         "  insight plan <id>                            # SQL + binds + EXPLAIN",
         "  insight changes --change-type CHANGED        # query plans whose shape changed",
+        "  insight describe query timeseries            # find API operations and response schemas",
     })
 public final class InsightCli implements Runnable {
 
