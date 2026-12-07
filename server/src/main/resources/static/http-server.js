@@ -29,13 +29,16 @@
     const bucketMinutes = function () {
       return Math.max(1, Number(data.bucketMinutes) || 1);
     };
+    const responseRatePerMinute = function (value) {
+      return value === null ? null : Number(value) / bucketMinutes();
+    };
 
     const tooltip = function () {
       return window.DashboardCharts.htmlTooltip(data.labels, tooltipId, function (point) {
         return {
           label: point.dataset.label,
-          metric: 'Responses',
-          value: Math.round(point.parsed.y || 0).toLocaleString()
+          metric: 'Responses (/min)',
+          value: Number(point.parsed.y || 0).toLocaleString(undefined, {maximumFractionDigits: 2})
         };
       });
     };
@@ -44,7 +47,7 @@
       return data.datasets.map(function (dataset) {
         return {
           label: dataset.label,
-          data: dataset.data,
+          data: dataset.data.map(responseRatePerMinute),
           backgroundColor: dataset.backgroundColor,
           borderColor: getComputedStyle(document.body).backgroundColor,
           categoryPercentage: 1,
@@ -73,10 +76,10 @@
             y: {
               beginAtZero: true,
               stacked: stacked,
-              title: {display: true, text: 'Responses per ' + bucketMinutes() + 'min'},
+              title: {display: true, text: 'Responses (/min)'},
               ticks: {
                 callback: function (value) {
-                  return Number(value).toLocaleString();
+                  return Number(value).toLocaleString(undefined, {maximumFractionDigits: 2});
                 }
               }
             }
@@ -136,7 +139,7 @@
       chart.options.scales.x = Object.assign(
         window.DashboardCharts.buildXScale(data.labels, data.bucketMinutes),
         {stacked: stacked});
-      chart.options.scales.y.title.text = 'Responses per ' + bucketMinutes() + 'min';
+      chart.options.scales.y.title.text = 'Responses (/min)';
       chart.options.plugins.tooltip = tooltip();
       chart.options.plugins.sharedCrosshair = window.DashboardCharts.crosshair(data);
       chart.update('none');

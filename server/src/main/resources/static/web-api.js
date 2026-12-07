@@ -19,6 +19,7 @@
       enabledProperty: 'httpServerDashboard',
       rateUnit: 'req/s',
       countLabel: 'Requests',
+      countRateLabel: 'Requests (/min)',
       seriesClass: 'http-route-series-toggle'
     },
     dml: {
@@ -91,15 +92,25 @@
   const statisticsTooltip = function (activeData, countMode) {
     return window.DashboardCharts.htmlTooltip(activeData.labels, id('mean-max-tooltip'), function (point) {
       const metric = countMode
-        ? config.countLabel
+        ? config.countRateLabel || config.countLabel
         : point.dataset.pointStyle === 'triangle' ? 'Max' : 'Mean';
       return {
         label: point.dataset.label,
         metric: metric,
         value: countMode
-          ? Number(point.parsed.y).toLocaleString()
+          ? Number(point.parsed.y || 0).toLocaleString(undefined, {maximumFractionDigits: 2})
           : window.DashboardCharts.detailedDuration(point.parsed.y)
       };
+    });
+  };
+
+  const countDataValues = function (values) {
+    if (!config.countRateLabel) {
+      return values;
+    }
+    const bucketMinutes = Math.max(1, Number(count.bucketMinutes) || 1);
+    return values.map(function (value) {
+      return value === null ? null : Number(value) / bucketMinutes;
     });
   };
 
@@ -149,7 +160,7 @@
       return count.datasets.map(function (dataset) {
         return {
           label: dataset.label,
-          data: dataset.data,
+          data: countDataValues(dataset.data),
           hidden: !visible.get(dataset.label),
           backgroundColor: dataset.backgroundColor,
           categoryPercentage: 1.0,
@@ -283,12 +294,12 @@
             type: countMode ? 'linear' : meanScale,
             title: {
               display: true,
-              text: countMode ? 'Executions' : 'Duration (' + statisticsUnit + ')'
+              text: countMode ? config.countRateLabel || 'Executions' : 'Duration (' + statisticsUnit + ')'
             },
             ticks: {
               callback: function (value) {
                 return countMode
-                  ? Number(value).toLocaleString()
+                  ? Number(value).toLocaleString(undefined, {maximumFractionDigits: 2})
                   : window.DashboardCharts.durationValue(value, statisticsUnit);
               }
             }
@@ -485,11 +496,11 @@
       meanMaxChart.options.scales.y.type = countMode ? 'linear' : meanScale;
       const statisticsUnit = countMode ? null : statisticsDurationUnit(meanMaxChart.data.datasets);
       meanMaxChart.options.scales.y.title.text = countMode
-        ? 'Executions'
+        ? config.countRateLabel || 'Executions'
         : 'Duration (' + statisticsUnit + ')';
       meanMaxChart.options.scales.y.ticks.callback = function (value) {
         return countMode
-          ? Number(value).toLocaleString()
+          ? Number(value).toLocaleString(undefined, {maximumFractionDigits: 2})
           : window.DashboardCharts.durationValue(value, statisticsUnit);
       };
       meanMaxChart.options.plugins.tooltip = statisticsTooltip(activeData, countMode);

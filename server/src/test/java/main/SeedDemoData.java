@@ -102,7 +102,20 @@ public class SeedDemoData {
     new HttpServerMetricSpec("POST", "/orders", "201", 55_000L),
     new HttpServerMetricSpec("GET", "/customers", "200", 18_000L),
     new HttpServerMetricSpec("GET", "/customers", "401", 35_000L),
-    new HttpServerMetricSpec("GET", "/customers", "503", 300_000L)
+    new HttpServerMetricSpec("GET", "/customers", "503", 300_000L),
+    new HttpServerMetricSpec("GET", "/products", "200", 32_000L),
+    new HttpServerMetricSpec("POST", "/products", "201", 72_000L),
+    new HttpServerMetricSpec("GET", "/products/{id}", "404", 30_000L),
+    new HttpServerMetricSpec("GET", "/search", "200", 95_000L),
+    new HttpServerMetricSpec("GET", "/search", "400", 45_000L),
+    new HttpServerMetricSpec("POST", "/checkout", "201", 110_000L),
+    new HttpServerMetricSpec("POST", "/checkout", "400", 80_000L),
+    new HttpServerMetricSpec("POST", "/checkout", "500", 350_000L),
+    new HttpServerMetricSpec("GET", "/reports", "200", 280_000L),
+    new HttpServerMetricSpec("GET", "/reports", "403", 32_000L),
+    new HttpServerMetricSpec("GET", "/reports", "503", 410_000L),
+    new HttpServerMetricSpec("GET", "/health", "200", 2_000L),
+    new HttpServerMetricSpec("POST", "/login", "429", 120_000L)
   );
 
   private static final List<LabelSpec> LABELS = List.of(
@@ -798,16 +811,8 @@ public class SeedDemoData {
     try (Transaction txn = db.beginTransaction()) {
       txn.setBatchMode(true);
       for (Instant t = from; !t.isAfter(to); t = t.plus(bucketMinutes, ChronoUnit.MINUTES)) {
-        int minute = t.atZone(ZoneOffset.UTC).getMinute();
         for (HttpServerMetricSpec spec : HTTP_SERVER_METRICS) {
-          long count = switch (spec.status()) {
-            case "500" -> minute % 23 == 0 ? 1L : 0L;
-            case "503" -> minute % 47 == 0 ? 1L : 0L;
-            case "401" -> minute % 11 == 0 ? 2L : 0L;
-            case "201" -> 6L + minute % 4;
-            default -> spec.route().equals("/orders")
-              ? 35L + minute % 13 : 18L + minute % 9;
-          };
+          long count = httpServerCountForBucket(spec, t, bucketMinutes);
           long mean = spec.meanMicros();
           db.sqlUpdate(sql)
             .setParameter("eventTime", t)
@@ -825,6 +830,45 @@ public class SeedDemoData {
       txn.commit();
     }
     return inserted;
+  }
+
+  private long httpServerCountForBucket(HttpServerMetricSpec spec, Instant bucketStart, int bucketMinutes) {
+    long count = 0L;
+    for (int offset = 0; offset < bucketMinutes; offset++) {
+      count += httpServerRequestsPerMinute(spec, bucketStart.plus(offset, ChronoUnit.MINUTES));
+    }
+    return count;
+  }
+
+  private long httpServerRequestsPerMinute(HttpServerMetricSpec spec, Instant minute) {
+    long absoluteMinute = Math.floorDiv(minute.getEpochSecond(), 60L);
+    int phase = Math.floorMod(spec.key().hashCode(), 47);
+    return switch (spec.status()) {
+      case "200" -> switch (spec.route()) {
+        case "/orders" -> 35L + Math.floorMod(absoluteMinute + phase, 13L);
+        case "/customers" -> 18L + Math.floorMod(absoluteMinute + phase, 9L);
+        case "/products" -> 24L + Math.floorMod(absoluteMinute + phase, 11L);
+        case "/search" -> 15L + Math.floorMod(absoluteMinute + phase, 8L);
+        case "/reports" -> 3L + Math.floorMod(absoluteMinute + phase, 4L);
+        case "/health" -> 2L + Math.floorMod(absoluteMinute + phase, 3L);
+        default -> 12L + Math.floorMod(absoluteMinute + phase, 7L);
+      };
+      case "201" -> 6L + Math.floorMod(absoluteMinute + phase, 4L);
+      case "400" -> periodicHttpErrorCount(absoluteMinute, spec, 17, 2L);
+      case "401" -> periodicHttpErrorCount(absoluteMinute, spec, 11, 2L);
+      case "403" -> periodicHttpErrorCount(absoluteMinute, spec, 29, 1L);
+      case "404" -> periodicHttpErrorCount(absoluteMinute, spec, 13, 1L);
+      case "429" -> periodicHttpErrorCount(absoluteMinute, spec, 31, 3L);
+      case "500" -> periodicHttpErrorCount(absoluteMinute, spec, 23, 1L);
+      case "503" -> periodicHttpErrorCount(absoluteMinute, spec, 47, 1L);
+      default -> 0L;
+    };
+  }
+
+  private long periodicHttpErrorCount(long absoluteMinute, HttpServerMetricSpec spec,
+                                      int intervalMinutes, long requests) {
+    int phase = Math.floorMod(spec.key().hashCode(), intervalMinutes);
+    return Math.floorMod(absoluteMinute + phase, intervalMinutes) == 0 ? requests : 0L;
   }
 
   private int seedDml(String table, Instant from, Instant to, int bucketMinutes,

@@ -464,7 +464,7 @@ public class UIQueryTotalController {
     final ChartData http4xx = httpStatusClassChartData(httpStatusClassData, "4xx");
     final ChartData http5xx = httpStatusClassChartData(httpStatusClassData, "5xx");
     final ChartData httpErrorsByRoute = httpServerDashboard
-      ? timerChartData(httpErrorRouteData, "count", true) : emptyDataChart();
+      ? httpErrorRouteChartData(httpErrorRouteData) : emptyDataChart();
     final List<String> httpRouteGroups = httpRouteData.series().stream()
       .map(MetricTimeseriesTopSeries::group).toList();
     final boolean showHttpRouteTopRankings =
@@ -778,6 +778,27 @@ public class UIQueryTotalController {
       datasets.add(new ChartData.ChartDataset(series.group(), values, color));
     }
     return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
+  }
+
+  private ChartData httpErrorRouteChartData(MetricTimeseriesTop data) {
+    final ChartData countData = timerChartData(data, "count");
+    final List<ChartData.ChartDataset> datasets = new ArrayList<>();
+    int fourXxIndex = 0;
+    int fiveXxIndex = 0;
+    for (ChartData.ChartDataset dataset : countData.datasets()) {
+      final String group = dataset.label();
+      final int colorIndex;
+      if (group.startsWith("4")) {
+        colorIndex = fourXxIndex++;
+      } else if (group.startsWith("5")) {
+        colorIndex = fiveXxIndex++;
+      } else {
+        colorIndex = 0;
+      }
+      datasets.add(new ChartData.ChartDataset(
+        group, dataset.data(), Palette.httpErrorRouteColor(group, colorIndex)));
+    }
+    return new ChartData(countData.labels(), countData.timestamps(), datasets, countData.bucketMinutes());
   }
 
   private ChartData httpStatusClassChartData(MetricTimeseriesTop data, String statusClass) {

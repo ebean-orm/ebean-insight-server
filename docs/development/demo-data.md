@@ -12,8 +12,9 @@ The seed creates or refreshes a representative `shop-app` application and
   application configuration.
 - The Web API, HTTP server, DML, application-component, and JVM dashboards
   enabled for the seeded application.
-- HTTP route/method timings and response statuses, including periodic 401 and
-  5xx responses for the error-by-route charts.
+- HTTP request timings and counts across nine route paths and 11
+  method/path combinations, with representative 2xx traffic and periodic
+  4xx/5xx responses for the error-by-route charts.
 - JVM memory and CPU gauges, plus tagged `jvm.gc.time` and `jvm.gc.count`
   series for young, concurrent, and full collections, including measured-zero
   samples and occasional full-GC spikes.

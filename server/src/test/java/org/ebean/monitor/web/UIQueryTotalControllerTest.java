@@ -107,10 +107,25 @@ class UIQueryTotalControllerTest {
     assertThat(Palette.httpStatusColor("500")).isEqualTo("#c62828");
     assertThat(Palette.httpStatusColor("503")).isEqualTo("#f44336");
     assertThat(Palette.httpStatusColor("2xx")).isEqualTo("#2e7d32");
-    assertThat(Palette.httpStatusColor("4xx")).isEqualTo("#f9a825");
+    assertThat(Palette.httpStatusColor("4xx")).isEqualTo("#fdd835");
     assertThat(Palette.httpStatusColor("5xx")).isEqualTo("#c62828");
     assertThat(Palette.httpStatusColor("503 GET /orders")).isEqualTo("#f44336");
     assertThat(Palette.httpStatusColor("Other")).isEqualTo(Palette.OTHER_COLOR);
+  }
+
+  @Test
+  void httpErrorRouteColors_keepStatusClassHuesAndVaryByRoute() {
+    var machineSearch = Palette.httpErrorRouteColor("400 POST /machine/search/criteria", 0);
+    var organisationSearch = Palette.httpErrorRouteColor("400 POST /internal/organisations/switch/search", 1);
+    var serverError = Palette.httpErrorRouteColor("503 GET /orders", 0);
+
+    assertThat(machineSearch).isEqualTo("#fdd835");
+    assertThat(organisationSearch).isEqualTo("#fff176");
+    assertThat(serverError).isEqualTo("#c62828");
+    assertThat(machineSearch).isNotEqualTo(organisationSearch);
+    assertThat(Palette.httpStatusColor("4xx")).isEqualTo(machineSearch);
+    assertThat(Palette.httpStatusColor("5xx")).isEqualTo(serverError);
+    assertThat(Palette.httpErrorRouteColor("Other", 0)).isEqualTo(Palette.OTHER_COLOR);
   }
 
   @Test

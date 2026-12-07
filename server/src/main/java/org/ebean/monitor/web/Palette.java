@@ -27,15 +27,34 @@ final class Palette {
   private static final List<String> HTTP_3XX = List.of(
     "#1565c0", "#1976d2", "#1e88e5", "#42a5f5", "#64b5f6", "#90caf9", "#bbdefb");
   private static final List<String> HTTP_4XX = List.of(
-    "#f9a825", "#fbc02d", "#fdd835", "#ffb300", "#ffa000", "#fb8c00", "#ef6c00");
+    "#fdd835", "#f9a825", "#fbc02d", "#ffb300", "#ffa000", "#fb8c00", "#ef6c00");
   private static final List<String> HTTP_5XX = List.of(
     "#c62828", "#d32f2f", "#e53935", "#f44336", "#ef5350", "#e57373", "#ef9a9a");
+  private static final List<String> HTTP_4XX_ROUTE_SHADES = List.of(
+    "#fdd835", "#fff176", "#e6b800", "#ffca28", "#c49000", "#f0a500", "#9c7a00");
+  private static final List<String> HTTP_5XX_ROUTE_SHADES = List.of(
+    "#c62828", "#f44336", "#8e0000", "#ef5350", "#b71c1c", "#ff7961", "#d50000");
 
   private Palette() {
   }
 
   static String colorFor(int index) {
     return COLORS[index % COLORS.length];
+  }
+
+  static String httpErrorRouteColor(String group, int index) {
+    if (group.length() < 3 || !Character.isDigit(group.charAt(0))
+      || !Character.isDigit(group.charAt(1)) || !Character.isDigit(group.charAt(2))) {
+      return OTHER_COLOR;
+    }
+    final List<String> shades = switch (group.charAt(0)) {
+      case '4' -> HTTP_4XX_ROUTE_SHADES;
+      case '5' -> HTTP_5XX_ROUTE_SHADES;
+      default -> List.of();
+    };
+    return shades.isEmpty()
+      ? OTHER_COLOR
+      : shades.get(index % shades.size());
   }
 
   static String httpStatusColor(String status) {
