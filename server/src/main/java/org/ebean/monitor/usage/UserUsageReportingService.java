@@ -19,7 +19,8 @@ public final class UserUsageReportingService {
 
   private static final int DEFAULT_LIMIT = 50;
   private static final int MAX_LIMIT = 200;
-  private static final long DEFAULT_WINDOW_MINUTES = 60L;
+  /** Default reporting window used when no time range is supplied. */
+  public static final long DEFAULT_WINDOW_MINUTES = 4 * 60L;
 
   private final Database database;
   private final boolean forwardOnly;

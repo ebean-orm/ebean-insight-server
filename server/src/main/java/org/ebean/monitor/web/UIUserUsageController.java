@@ -33,7 +33,8 @@ public final class UIUserUsageController {
   UserUsageView usage(@QueryParam("sinceMinutes") @Nullable Long sinceMinutes,
                       @QueryParam("sinceHours") @Nullable Long sinceHours,
                       @QueryParam("user") @Nullable String user) {
-    var window = TimeWindow.of(sinceMinutes, sinceHours, 60L);
+    var window = TimeWindow.of(sinceMinutes, sinceHours,
+      UserUsageReportingService.DEFAULT_WINDOW_MINUTES);
     List<UserUsageSummary> users = service.summarize(
       sinceMinutes, sinceHours, user, 200);
     return new UserUsageView(

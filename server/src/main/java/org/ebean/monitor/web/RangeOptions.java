@@ -13,6 +13,8 @@ import java.util.List;
  */
 final class RangeOptions {
 
+  private static final RangeOption DEFAULT_RANGE = new RangeOption("4h", "4h", 240);
+
   record RangeOption(String key, String label, int minutes) {
   }
 
@@ -23,7 +25,7 @@ final class RangeOptions {
   static final List<RangeOption> RANGES = List.of(
     new RangeOption("30m", "30m", 30),
     new RangeOption("1h", "1h", 60),
-    new RangeOption("4h", "4h", 240),
+    DEFAULT_RANGE,
     new RangeOption("6h", "6h", 360),
     new RangeOption("12h", "12h", 720),
     new RangeOption("24h", "24h", 1440),
@@ -36,7 +38,7 @@ final class RangeOptions {
         return candidate;
       }
     }
-    return RANGES.get(0);
+    return DEFAULT_RANGE;
   }
 
   static List<Option> options(String selectedKey) {
