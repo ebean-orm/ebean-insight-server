@@ -31,6 +31,7 @@ import java.util.concurrent.atomic.LongAdder;
 public final class UserUsageService {
 
   public static final String PRINCIPAL_ATTRIBUTE = "security.principal";
+  static final String ACCESS_TOKEN_ATTRIBUTE = "security.accessToken";
   private static final Logger log = LoggerFactory.getLogger(UserUsageService.class);
   private static final int MAX_USER_LENGTH = 200;
   private static final int MAX_METHOD_LENGTH = 10;

@@ -72,6 +72,9 @@ insight:
   ## Authenticated /v1 and /ux requests are aggregated in memory and flushed
   ## as minute-level rows. The active map is atomically swapped before writes.
   userUsage:
+    ## principal (default) or email from the verified API access token.
+    ## Email mode falls back to principal when the token has no email claim.
+    identity: principal
     flushSeconds: 60
     maxAggregates: 10000
     retentionDays: 90

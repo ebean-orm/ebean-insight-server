@@ -125,8 +125,10 @@ curl -H "Insight-Key: $KEY" "http://localhost:8090/v1/plans/pending?app=myapp&en
 
 When authentication is enabled, authenticated `/v1` and `/ux` requests are
 aggregated in memory and flushed to minute-level Postgres rows every 60 seconds
-by default. User identity is the OIDC/Entra `sub` claim; API-key requests use
-the stable identity `api-key` (email and UPN are never used).
+by default. User identity is the OIDC/Entra `sub` claim; configure
+`insight.userUsage.identity: email` to prefer the email claim on verified API
+access tokens, falling back to `sub` when absent. API-key requests use the
+stable identity `api-key`.
 
 ```shell
 curl -H "Authorization: Bearer $TOKEN" \
@@ -135,7 +137,7 @@ curl -H "Authorization: Bearer $TOKEN" \
   "http://localhost:8090/v1/usage?sinceMinutes=60&user=api-key"
 ```
 
-Configure `insight.userUsage.flushSeconds`, `maxAggregates`, and
+Configure `insight.userUsage.identity`, `flushSeconds`, `maxAggregates`, and
 `retentionDays` in `application.yaml`. Forward-only mode does not schedule or
 persist usage aggregates.
 

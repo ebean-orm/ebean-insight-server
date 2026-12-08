@@ -365,8 +365,13 @@ absolute paths to prevent open redirects. Access tokens are refreshed
 server-side near expiry when a refresh token is available.
 
 Authenticated `/v1` and `/ux` requests are recorded in the user-usage
-aggregator. The identity is taken only from the verified Entra/OIDC `sub`
-claim; email and UPN claims are deliberately ignored. Requests authenticated
-with the configured read-side API key are recorded as `api-key`. Reports are
-available at `/v1/usage` and `/v1/usage/summary`, and the UI summary is at
-`/ux/usage`.
+aggregator. By default, the identity is the verified Entra/OIDC `sub` claim.
+Set `insight.userUsage.identity: email` to use the `email` claim from a verified
+API access token instead; requests without that claim fall back to `sub`.
+Requests authenticated with the configured read-side API key are recorded as
+`api-key`. Email is a mutable display/aggregation label, not a stable identity
+or authorization key. For Entra, configure the API app registration to include
+the optional `email` claim in access tokens (App registrations → Token
+configuration → Add optional claim → Access → `email`). `/ux` session requests
+continue to use their `sub` principal. Reports are available at `/v1/usage` and
+`/v1/usage/summary`, and the UI summary is at `/ux/usage`.
