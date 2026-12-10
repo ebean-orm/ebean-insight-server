@@ -113,14 +113,14 @@
         </div>
       {{#httpServerDashboard}}
         <p id="http-server-summary" class="http-server-summary">
-          HTTP requests: {{httpRouteRate}} req/s&nbsp;&nbsp;5xx: {{httpServer5xxRate}} responses/s
+          HTTP requests: {{httpRouteRate}} req/s&nbsp;&nbsp;5xx: {{httpServer5xxRate}} req/s
           ({{httpServer5xxPercent}}%)
         </p>
         <div class="http-status-grid">
           <article class="query-total-section" data-chart-id="http-5xx">
             <header class="chart-section-header">
               <span>HTTP 5xx
-                <small id="http-5xx-rate" class="chart-rate-centered">{{httpServer5xxRate}} responses/s</small>
+                <small id="http-5xx-rate" class="chart-rate-centered">{{httpServer5xxRate}} req/s</small>
               </span>
               <button type="button" class="chart-expand-btn" data-chart-zoom="http-5xx" aria-label="Expand HTTP 5xx chart" title="Expand chart">↗</button>
             </header>
@@ -136,7 +136,7 @@
           <article class="query-total-section" data-chart-id="http-4xx">
             <header class="chart-section-header">
               <span>HTTP 4xx
-                <small id="http-4xx-rate" class="chart-rate-centered">{{http4xxRate}} responses/s</small>
+                <small id="http-4xx-rate" class="chart-rate-centered">{{http4xxRate}} req/s</small>
               </span>
               <button type="button" class="chart-expand-btn" data-chart-zoom="http-4xx" aria-label="Expand HTTP 4xx chart" title="Expand chart">↗</button>
             </header>
@@ -152,7 +152,7 @@
           <article class="query-total-section" data-chart-id="http-2xx">
             <header class="chart-section-header">
               <span>HTTP 2xx
-                <small id="http-2xx-rate" class="chart-rate-centered">{{http2xxRate}} responses/s</small>
+                <small id="http-2xx-rate" class="chart-rate-centered">{{http2xxRate}} req/s</small>
               </span>
               <button type="button" class="chart-expand-btn" data-chart-zoom="http-2xx" aria-label="Expand HTTP 2xx chart" title="Expand chart">↗</button>
             </header>
@@ -716,8 +716,8 @@
     <script type="application/json" id="component-max-data">{{{appComponentMaxJson}}}</script>
     <script type="application/json" id="component-count-data">{{{appComponentCountJson}}}</script>
     <script src="/static/vendor/chart.umd.min.js"></script>
-    <script src="/static/dashboard-charts.js?v=20"></script>
-    <script src="/static/query-total.js?v=38"></script>
+    <script src="/static/dashboard-charts.js?v=21"></script>
+    <script src="/static/query-total.js?v=40"></script>
     <script src="/static/datasource-pool.js?v=10"></script>
     <script src="/static/datasource-pool-timing.js?v=10"></script>
     <script src="/static/web-api.js?v=17"></script>

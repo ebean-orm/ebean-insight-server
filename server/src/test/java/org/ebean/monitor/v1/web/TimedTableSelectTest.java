@@ -28,6 +28,7 @@ class TimedTableSelectTest {
   void upTo120Days_useM60() {
     assertThat(V1QueryService.timedTableFor(2 * DAY + 1)).isEqualTo("ebean_insight.timed_m60");
     assertThat(V1QueryService.timedTableFor(30 * DAY)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.timedTableFor(90 * DAY)).isEqualTo("ebean_insight.timed_m60");
     assertThat(V1QueryService.timedTableFor(120 * DAY)).isEqualTo("ebean_insight.timed_m60");
   }
 
@@ -61,12 +62,16 @@ class TimedTableSelectTest {
   void timeseries_upTo30Days_useM60() {
     assertThat(V1QueryService.timeseriesTableFor(5 * DAY + 1)).isEqualTo("ebean_insight.timed_m60");
     assertThat(V1QueryService.timeseriesTableFor(7 * DAY)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.timeseriesTableFor(14 * DAY)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.timeseriesTableFor(21 * DAY)).isEqualTo("ebean_insight.timed_m60");
     assertThat(V1QueryService.timeseriesTableFor(30 * DAY)).isEqualTo("ebean_insight.timed_m60");
   }
 
   @Test
   void timeseries_beyond30Days_useD1() {
     assertThat(V1QueryService.timeseriesTableFor(30 * DAY + 1)).isEqualTo("ebean_insight.timed_d1");
+    assertThat(V1QueryService.timeseriesTableFor(60 * DAY)).isEqualTo("ebean_insight.timed_d1");
+    assertThat(V1QueryService.timeseriesTableFor(90 * DAY)).isEqualTo("ebean_insight.timed_d1");
     assertThat(V1QueryService.timeseriesTableFor(120 * DAY)).isEqualTo("ebean_insight.timed_d1");
     assertThat(V1QueryService.timeseriesTableFor(2000 * DAY)).isEqualTo("ebean_insight.timed_d1");
   }
@@ -80,5 +85,10 @@ class TimedTableSelectTest {
     assertThat(V1QueryService.topBucketMinutesFor(6 * HOUR, m1)).isEqualTo(5L);
     assertThat(V1QueryService.topBucketMinutesFor(12 * HOUR, m1)).isEqualTo(5L);
     assertThat(V1QueryService.topBucketMinutesFor(13 * HOUR, "ebean_insight.timed_m10")).isEqualTo(10L);
+  }
+
+  @Test
+  void gaugesUpTo120Days_useM60() {
+    assertThat(V1QueryService.gaugeTableFor(90 * DAY)).isEqualTo("ebean_insight.gauge_m60");
   }
 }

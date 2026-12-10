@@ -328,7 +328,7 @@ class TopTimeseriesQueryTest {
       .contains("\"label\":\"2xx\"")
       .contains("\"label\":\"4xx\"")
       .contains("\"label\":\"5xx\"")
-      .contains("\"httpServer5xxRate\":\"0.0008\"")
+      .contains("\"httpServer5xxRate\":\"0.00\"")
       .contains("\"httpServer5xxPercent\":\"27.27");
 
     final HttpResponse<String> page = httpClient.request()
@@ -345,7 +345,8 @@ class TopTimeseriesQueryTest {
       .contains("HTTP 2xx")
       .contains("HTTP 4xx / 5xx by route")
       .contains("data-label-state=\"httpErrorRouteLabels\"")
-      .contains("5xx:");
+      .contains("5xx: 0.00 req/s")
+      .doesNotContain("responses/s");
     assertThat(page.body().indexOf("data-chart-id=\"http-5xx\""))
       .isLessThan(page.body().indexOf("data-chart-id=\"http-4xx\""));
     assertThat(page.body().indexOf("data-chart-id=\"http-4xx\""))

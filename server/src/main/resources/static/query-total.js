@@ -200,7 +200,12 @@
     '6h': 360,
     '24h': 1440,
     '2d': 2880,
-    '7d': 10080
+    '7d': 10080,
+    '14d': 20160,
+    '21d': 30240,
+    '30d': 43200,
+    '60d': 86400,
+    '90d': 129600
   };
   const zoomParam = new URLSearchParams(window.location.search).get('zoom');
   const zoomFrame = window.top !== window.self;
@@ -232,6 +237,9 @@
       + '<option value="4h">4 hours</option><option value="6h">6 hours</option>'
       + '<option value="24h">24 hours</option><option value="2d">2 days</option>'
       + '<option value="7d">7 days</option>'
+      + '<option value="14d">14 days</option><option value="21d">21 days</option>'
+      + '<option value="30d">30 days</option><option value="60d">60 days</option>'
+      + '<option value="90d">90 days</option>'
       + '</select>'
       + '<button type="button" class="chart-zoom-close">Close</button>'
       + '</div></div><iframe class="chart-zoom-frame" title="Expanded chart"></iframe>';

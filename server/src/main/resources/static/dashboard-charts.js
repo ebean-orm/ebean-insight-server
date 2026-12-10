@@ -173,7 +173,8 @@ window.DashboardCharts = (function () {
         color: themeColors().grid
       },
       ticks: {
-        autoSkip: false,
+        autoSkip: totalRangeMinutes > 10080,
+        maxTicksLimit: 8,
         maxRotation: 0,
         minRotation: 0,
         color: themeColors().text,

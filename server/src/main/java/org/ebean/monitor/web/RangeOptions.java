@@ -30,7 +30,12 @@ final class RangeOptions {
     new RangeOption("12h", "12h", 720),
     new RangeOption("24h", "24h", 1440),
     new RangeOption("2d", "2d", 2880),
-    new RangeOption("7d", "7d", 10080));
+    new RangeOption("7d", "7d", 10080),
+    new RangeOption("14d", "14d", 14 * 24 * 60),
+    new RangeOption("21d", "21d", 21 * 24 * 60),
+    new RangeOption("30d", "30d", 30 * 24 * 60),
+    new RangeOption("60d", "60d", 60 * 24 * 60),
+    new RangeOption("90d", "90d", 90 * 24 * 60));
 
   static RangeOption resolve(@Nullable String rangeParam) {
     for (RangeOption candidate : RANGES) {

@@ -486,9 +486,9 @@ public class UIQueryTotalController {
       .mapToLong(MetricTimeseriesTopSeries::totalMicros).sum();
     final String httpRouteRate = formatRate(httpRouteExecutions / elapsedSeconds);
     final String httpRouteLoad = formatRate(httpRouteMicros / 1_000_000d / elapsedSeconds);
-    final String http2xxRate = formatHttpRate(http2xxExecutions / elapsedSeconds);
-    final String http4xxRate = formatHttpRate(http4xxExecutions / elapsedSeconds);
-    final String httpServer5xxRate = formatHttpRate(httpServer5xxExecutions / elapsedSeconds);
+    final String http2xxRate = formatRate(http2xxExecutions / elapsedSeconds);
+    final String http4xxRate = formatRate(http4xxExecutions / elapsedSeconds);
+    final String httpServer5xxRate = formatRate(httpServer5xxExecutions / elapsedSeconds);
     final String httpServer5xxPercent = formatRate(httpStatusExecutions == 0L
       ? 0d : 100d * httpServer5xxExecutions / httpStatusExecutions);
     final boolean dmlDashboard = service.isDmlDashboardEnabled(selectedApp);
@@ -1155,7 +1155,4 @@ public class UIQueryTotalController {
     return String.format(Locale.US, "%,.2f", value);
   }
 
-  private static String formatHttpRate(double value) {
-    return String.format(Locale.US, "%,.4f", value);
-  }
 }

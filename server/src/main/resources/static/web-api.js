@@ -461,7 +461,7 @@
       const summary = document.getElementById('http-server-summary');
       if (summary) {
         summary.textContent = 'HTTP requests: ' + data.httpRouteRate + ' req/s   5xx: '
-          + data.httpServer5xxRate + ' responses/s (' + data.httpServer5xxPercent + '%)';
+          + data.httpServer5xxRate + ' req/s (' + data.httpServer5xxPercent + '%)';
       }
     }
     total.datasets.forEach(function (dataset) {

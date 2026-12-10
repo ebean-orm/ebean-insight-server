@@ -132,7 +132,7 @@
       data = window.DashboardCharts.localize(!next.labels.length && event.detail.timeRange
         ? window.DashboardCharts.emptyDataForRange(data, event.detail.timeRange) : next);
       if (rate && config.rateKey) {
-        rate.textContent = event.detail[config.rateKey] + ' responses/s';
+        rate.textContent = event.detail[config.rateKey] + ' req/s';
       }
       chart.data.labels = data.labels;
       chart.data.datasets = datasets();
