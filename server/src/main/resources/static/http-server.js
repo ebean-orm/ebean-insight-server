@@ -71,7 +71,8 @@
           animation: false,
           scales: {
             x: Object.assign(
-              window.DashboardCharts.buildXScale(data.labels, data.bucketMinutes),
+              window.DashboardCharts.buildXScale(
+                data.labels, data.bucketMinutes, stacked ? undefined : 5),
               {stacked: stacked}),
             y: {
               beginAtZero: true,
@@ -137,7 +138,8 @@
       chart.data.labels = data.labels;
       chart.data.datasets = datasets();
       chart.options.scales.x = Object.assign(
-        window.DashboardCharts.buildXScale(data.labels, data.bucketMinutes),
+        window.DashboardCharts.buildXScale(
+          data.labels, data.bucketMinutes, stacked ? undefined : 5),
         {stacked: stacked});
       chart.options.scales.y.title.text = 'Responses (/min)';
       chart.options.plugins.tooltip = tooltip();

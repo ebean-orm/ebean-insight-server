@@ -158,9 +158,11 @@ window.DashboardCharts = (function () {
    * aligned to real clock-time boundaries (e.g. :00/:15/:30/:45) rather than
    * an arbitrary offset from the window's start.
    */
-  function buildXScale(labels, bucketMinutes) {
+  function buildXScale(labels, bucketMinutes, maxTicksLimit) {
     const totalRangeMinutes = labels.length * (bucketMinutes || 1);
     const tickIntervalMinutes = pickIntervalMinutes(totalRangeMinutes);
+    const compactWindow = maxTicksLimit !== undefined && totalRangeMinutes >= 2880;
+    const autoSkip = totalRangeMinutes > 10080 || compactWindow;
     const showDate = totalRangeMinutes > 1440;
     return {
       afterBuildTicks: function (scale) {
@@ -173,8 +175,8 @@ window.DashboardCharts = (function () {
         color: themeColors().grid
       },
       ticks: {
-        autoSkip: totalRangeMinutes > 10080,
-        maxTicksLimit: 8,
+        autoSkip: autoSkip,
+        maxTicksLimit: compactWindow ? maxTicksLimit : 8,
         maxRotation: 0,
         minRotation: 0,
         color: themeColors().text,
