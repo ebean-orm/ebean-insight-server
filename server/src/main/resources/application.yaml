@@ -138,6 +138,10 @@ autoplan:
 ebean:
   dbSchema: ${DB_USER:ebean_insight}
   migration.run: true
+  ## Route read-only transactions to a separate read-only pool
+  ## The pool is built from datasource.db-ro.*, defaulting unset values from
+  ## datasource.db.* - set datasource.db-ro.url to point reads at a replica.
+  autoReadOnlyDataSource: true
 
 datasource:
   db:

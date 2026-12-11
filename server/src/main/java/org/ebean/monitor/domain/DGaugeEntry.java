@@ -2,6 +2,7 @@ package org.ebean.monitor.domain;
 
 import io.ebean.annotation.DbForeignKey;
 import io.ebean.annotation.DbPartition;
+import io.ebean.annotation.Index;
 import io.ebean.annotation.NotNull;
 
 import jakarta.persistence.Column;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import static io.ebean.annotation.PartitionMode.DAY;
 
 @DbPartition(mode = DAY, property = "eventTime")
+@Index(columnNames = {"app_id", "event_time"})
 @Entity
 @Table(name = "ebean_insight.gauge_entry")
 public class DGaugeEntry extends BaseEntry {

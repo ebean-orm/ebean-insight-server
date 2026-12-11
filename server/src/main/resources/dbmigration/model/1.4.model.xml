@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <migration xmlns="http://ebean-orm.github.io/xml/ns/dbmigration">
     <changeSet type="apply">
+        <createIndex indexName="ix_gauge_entry_app_id_event_time" tableName="ebean_insight.gauge_entry" columns="app_id,event_time"/>
         <createIndex indexName="ix_gauge_d1_app_id_event_time" tableName="ebean_insight.gauge_d1" columns="app_id,event_time"/>
         <createIndex indexName="ix_gauge_m10_app_id_event_time" tableName="ebean_insight.gauge_m10" columns="app_id,event_time"/>
         <createIndex indexName="ix_gauge_m60_app_id_event_time" tableName="ebean_insight.gauge_m60" columns="app_id,event_time"/>
