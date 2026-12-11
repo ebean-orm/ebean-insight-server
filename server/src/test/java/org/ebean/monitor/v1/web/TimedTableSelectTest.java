@@ -77,6 +77,16 @@ class TimedTableSelectTest {
   }
 
   @Test
+  void topTimeseries_keepsHourlySourceThrough120Days() {
+    assertThat(V1QueryService.topTimeseriesTableFor(5 * DAY)).isEqualTo("ebean_insight.timed_m10");
+    assertThat(V1QueryService.topTimeseriesTableFor(5 * DAY + 1)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.topTimeseriesTableFor(30 * DAY + 1)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.topTimeseriesTableFor(90 * DAY)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.topTimeseriesTableFor(120 * DAY)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.topTimeseriesTableFor(120 * DAY + 1)).isEqualTo("ebean_insight.timed_d1");
+  }
+
+  @Test
   void topBuckets_useTwoMinutesOnlyBetweenThreeAndFourHours() {
     final String m1 = "ebean_insight.timed_m1";
     assertThat(V1QueryService.topBucketMinutesFor(3 * HOUR, m1)).isEqualTo(1L);
@@ -85,6 +95,19 @@ class TimedTableSelectTest {
     assertThat(V1QueryService.topBucketMinutesFor(6 * HOUR, m1)).isEqualTo(5L);
     assertThat(V1QueryService.topBucketMinutesFor(12 * HOUR, m1)).isEqualTo(5L);
     assertThat(V1QueryService.topBucketMinutesFor(13 * HOUR, "ebean_insight.timed_m10")).isEqualTo(10L);
+  }
+
+  @Test
+  void topBuckets_scaleLongRangesToAbout180Buckets() {
+    final String m60 = "ebean_insight.timed_m60";
+    assertThat(V1QueryService.topBucketMinutesFor(7 * DAY, m60)).isEqualTo(60L);
+    assertThat(V1QueryService.topBucketMinutesFor(14 * DAY, m60)).isEqualTo(120L);
+    assertThat(V1QueryService.topBucketMinutesFor(21 * DAY, m60)).isEqualTo(180L);
+    assertThat(V1QueryService.topBucketMinutesFor(30 * DAY, m60)).isEqualTo(240L);
+    assertThat(V1QueryService.topBucketMinutesFor(30 * DAY + 1, m60)).isEqualTo(360L);
+    assertThat(V1QueryService.topBucketMinutesFor(45 * DAY, m60)).isEqualTo(360L);
+    assertThat(V1QueryService.topBucketMinutesFor(60 * DAY, m60)).isEqualTo(480L);
+    assertThat(V1QueryService.topBucketMinutesFor(90 * DAY, m60)).isEqualTo(720L);
   }
 
   @Test

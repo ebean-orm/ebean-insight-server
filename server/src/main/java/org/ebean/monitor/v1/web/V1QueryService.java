@@ -129,6 +129,7 @@ public final class V1QueryService {
   // count at/above that renders full width; this keeps the chart a consistent
   // width across windows while bounding payload size.
   private static final long TS_MAX_BUCKETS = 720L;
+  private static final long TOP_BUCKET_TARGET = 180L;
 
   private static final Set<String> ORDER_BY_KEYS = Set.of("total", "mean", "max", "count", "value");
   private static final java.util.regex.Pattern SAFE_TAG_KEY = java.util.regex.Pattern.compile("[a-zA-Z0-9_.\\-]+");
@@ -511,8 +512,9 @@ public final class V1QueryService {
    * Windows over 3h but up to 4h use 2-minute bars, windows over 4h but within
    * the {@code timed_m1} table's range (up to 12h, see {@link #timeseriesTableFor})
    * use 5-minute bars. Windows over 24h sourced from {@code timed_m10} use
-   * 20-minute bars to keep the chart near 150 columns; longer windows already
-   * fall onto the 60-minute table via {@link #bucketMinutesFor}.
+   * 20-minute bars. For longer windows sourced from {@code timed_m60}, round up
+   * to sensible hourly multiples sized for about {@link #TOP_BUCKET_TARGET}
+   * columns.
    */
   static long topBucketMinutesFor(long windowMinutes, String table) {
     if ("ebean_insight.timed_m1".equals(table)) {
@@ -525,6 +527,31 @@ public final class V1QueryService {
     }
     if ("ebean_insight.timed_m10".equals(table) && windowMinutes > 1440L) {
       return 20L;
+    }
+    if ("ebean_insight.timed_m60".equals(table)) {
+      final long minimumBucketMinutes = (windowMinutes + TOP_BUCKET_TARGET - 1L) / TOP_BUCKET_TARGET;
+      if (minimumBucketMinutes <= 60L) {
+        return 60L;
+      }
+      if (minimumBucketMinutes <= 120L) {
+        return 120L;
+      }
+      if (minimumBucketMinutes <= 180L) {
+        return 180L;
+      }
+      if (minimumBucketMinutes <= 240L) {
+        return 240L;
+      }
+      if (minimumBucketMinutes <= 360L) {
+        return 360L;
+      }
+      if (minimumBucketMinutes <= 480L) {
+        return 480L;
+      }
+      if (minimumBucketMinutes <= 720L) {
+        return 720L;
+      }
+      return 960L;
     }
     return bucketMinutesFor(table);
   }
@@ -596,7 +623,7 @@ public final class V1QueryService {
                                                      TimeWindow window, @Nullable Integer seriesLimit,
                                                      @Nullable String env) {
     final long minutes = window.minutes();
-    final String table = timeseriesTableFor(minutes);
+    final String table = topTimeseriesTableFor(minutes);
     final long bucketMinutes = topBucketMinutesFor(minutes, table);
     final DApp app = findApp(appName);
     if (app == null || isBlank(label)) {
@@ -830,7 +857,7 @@ public final class V1QueryService {
                                                          @Nullable Boolean planCapable, @Nullable String env,
                                                          SeriesGrouping grouping) {
     final long minutes = window.minutes();
-    final String table = timeseriesTableFor(minutes);
+    final String table = topTimeseriesTableFor(minutes);
     final long bucketMinutes = topBucketMinutesFor(minutes, table);
     final DApp app = findApp(appName);
     if (app == null) {
@@ -1524,7 +1551,7 @@ public final class V1QueryService {
     final TimeWindow window = from == null
       ? TimeWindow.of(sinceMinutes, sinceHours, DEFAULT_TOP_WINDOW_MINUTES)
       : TimeWindow.between(from, to);
-    final String table = timeseriesTableFor(window.minutes());
+    final String table = topTimeseriesTableFor(window.minutes());
     final long bucketMinutes = topBucketMinutesFor(window.minutes(), table);
     final DApp app = findApp(appName);
     if (app == null) {
@@ -2772,6 +2799,24 @@ public final class V1QueryService {
       return "ebean_insight.timed_m10";
     }
     if (windowMinutes <= TS_MAX_BUCKETS * 60) {
+      return "ebean_insight.timed_m60";
+    }
+    return "ebean_insight.timed_d1";
+  }
+
+  /**
+   * Source table for grouped time-series charts. These charts combine source
+   * rows into display buckets, so retain the hourly rollup through its full
+   * 120-day retention rather than switching to daily data at 30 days.
+   */
+  static String topTimeseriesTableFor(long windowMinutes) {
+    if (windowMinutes <= TS_MAX_BUCKETS) {
+      return "ebean_insight.timed_m1";
+    }
+    if (windowMinutes <= TS_MAX_BUCKETS * 10) {
+      return "ebean_insight.timed_m10";
+    }
+    if (windowMinutes <= M60_MAX_MINUTES) {
       return "ebean_insight.timed_m60";
     }
     return "ebean_insight.timed_d1";
