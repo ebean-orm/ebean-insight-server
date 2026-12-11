@@ -374,7 +374,9 @@ class TopTimeseriesQueryTest {
 
     final HttpResponse<String> index = httpClient.request().path("ux").GET().asString();
     assertThat(index.statusCode()).isEqualTo(200);
-    assertThat(index.body()).contains("HTTP server");
+    assertThat(index.body())
+      .containsPattern("aria-label=\"HTTP dashboard enabled\">\\s*"
+        + "<span class=\"dashboard-toggle-indicator\" aria-hidden=\"true\"></span>\\s*HTTP\\s*</a>");
   }
 
   @Test
