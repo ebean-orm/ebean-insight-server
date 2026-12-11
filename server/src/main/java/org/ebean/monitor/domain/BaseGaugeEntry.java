@@ -1,8 +1,10 @@
 package org.ebean.monitor.domain;
 
+import io.ebean.annotation.DbForeignKey;
 import io.ebean.annotation.NotNull;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MappedSuperclass;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -12,6 +14,10 @@ import static java.math.BigDecimal.ZERO;
 
 @MappedSuperclass
 public abstract class BaseGaugeEntry extends BaseEntry {
+
+  @DbForeignKey(noConstraint = true)
+  @ManyToOne
+  protected DAppPod pod;
 
   protected long count;
 
@@ -27,8 +33,13 @@ public abstract class BaseGaugeEntry extends BaseEntry {
   @Column(precision = 18, scale = 3)
   protected BigDecimal mean;
 
-  BaseGaugeEntry(DAppMetric metric, DEnv env, DApp app, Instant eventTime) {
+  BaseGaugeEntry(DAppMetric metric, DEnv env, DApp app, DAppPod pod, Instant eventTime) {
     super(metric, env, app, eventTime);
+    this.pod = pod;
+  }
+
+  public DAppPod getPod() {
+    return pod;
   }
 
   public long getCount() {

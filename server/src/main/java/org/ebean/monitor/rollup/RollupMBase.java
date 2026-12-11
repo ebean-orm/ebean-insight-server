@@ -67,7 +67,7 @@ public abstract class RollupMBase {
     QDGaugeRollup a = QDGaugeRollup.alias();
     new QDGaugeRollup()
       .setBaseTable(baseTableGauge())
-      .select(a.app, a.metric, a.env, a.count, a.total, a.max)
+      .select(a.app, a.metric, a.env, a.pod, a.count, a.total, a.max)
       .eventTime.gt(startTime)
       .eventTime.le(endTime)
       .findEach(this::saveGauge);

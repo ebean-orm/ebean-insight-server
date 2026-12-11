@@ -4,9 +4,12 @@ import io.avaje.http.client.HttpClient;
 import io.avaje.inject.test.InjectTest;
 import io.ebean.Database;
 import jakarta.inject.Inject;
+import org.ebean.monitor.domain.query.QDGaugeEntry;
 import org.ebean.monitor.domain.query.QDTimedEntry;
 import org.ebean.monitor.domain.DApp;
 import org.ebean.monitor.rollup.Rollup;
+import org.ebean.monitor.rollup.RollupM10;
+import org.ebean.monitor.rollup.RollupM60;
 import org.ebean.monitor.v1.MetricsApi;
 import org.ebean.monitor.v1.model.MetricTimeBucket;
 import org.ebean.monitor.v1.model.MetricTimeseriesTop;
@@ -374,6 +377,68 @@ class TopTimeseriesQueryTest {
     assertThat(index.body()).contains("HTTP server");
   }
 
+  @Test
+  @Order(8)
+  void podGaugeTimeseriesUsesM60Rollups() {
+    final String app = APP + "-pod-gauge-" + System.nanoTime();
+    final Instant sourceMinute = Instant.now().minus(2, ChronoUnit.DAYS)
+      .truncatedTo(ChronoUnit.HOURS)
+      .plus(11, ChronoUnit.MINUTES);
+    final Instant m10End = sourceMinute.truncatedTo(ChronoUnit.HOURS)
+      .plus(20, ChronoUnit.MINUTES);
+    final Instant m60End = sourceMinute.truncatedTo(ChronoUnit.HOURS)
+      .plus(1, ChronoUnit.HOURS);
+
+    seedGaugeMinute(app, ENV, sourceMinute, "pod-a", """
+      {"name": "pod.gauge", "value": 100},
+      {"name": "pod.gc", "value": 5}
+      """);
+    seedGaugeMinute(app, ENV, sourceMinute, "pod-a", """
+      {"name": "pod.gauge", "value": 110},
+      {"name": "pod.gc", "value": 7}
+      """);
+    seedGaugeMinute(app, ENV, sourceMinute, "pod-b", """
+      {"name": "pod.gauge", "value": 200},
+      {"name": "pod.gc", "value": 3}
+      """);
+    seedGaugeMinute(app, ENV, sourceMinute, "pod-b", """
+      {"name": "pod.gauge", "value": 180},
+      {"name": "pod.gc", "value": 4}
+      """);
+    awaitGaugeEntries(app, 8);
+
+    new Rollup(database, sourceMinute).rollup();
+    new RollupM10(m10End).run();
+    new RollupM60(m60End).run();
+    final DApp gaugeApp = database.find(DApp.class).where().eq("name", app).findOne();
+    assertThat(gaugeApp).isNotNull();
+    database.sqlUpdate("delete from ebean_insight.gauge_entry where app_id = :appId")
+      .setParameter("appId", gaugeApp.getId())
+      .execute();
+
+    final Instant from = m60End.minus(7, ChronoUnit.DAYS);
+    final long bucketSeconds = V1QueryService.gaugeBucketMinutesFor(
+      7 * 24 * 60, "ebean_insight.gauge_m60") * 60;
+    final Instant bucketTime = Instant.ofEpochSecond(
+      (m60End.getEpochSecond() / bucketSeconds) * bucketSeconds);
+
+    final MetricTimeseriesTop gauges = queryService.getGaugeTimeseries(
+      app, "pod.gauge", "pod", null, null, ENV, from, m60End);
+    assertThat(gauges.series()).extracting(MetricTimeseriesTopSeries::group)
+      .containsExactly("pod-a", "pod-b");
+    assertThat(bucketTotal(gauges.series().get(0), bucketTime)).isEqualTo(110L);
+    assertThat(bucketTotal(gauges.series().get(1), bucketTime)).isEqualTo(200L);
+
+    final MetricTimeseriesTop gc = queryService.getPodGcGaugeTimeseries(
+      app, "pod.gc", null, null, ENV, from, m60End);
+    assertThat(gc.series()).extracting(MetricTimeseriesTopSeries::group)
+      .containsExactly("pod-a · Total", "pod-b · Total");
+    assertThat(bucketTotal(gc.series().get(0), bucketTime)).isEqualTo(12L);
+    assertThat(bucketTotal(gc.series().get(1), bucketTime)).isEqualTo(7L);
+    assertThat(bucketCount(gc, "pod-a · Total", bucketTime)).isEqualTo(2L);
+    assertThat(bucketCount(gc, "pod-b · Total", bucketTime)).isEqualTo(2L);
+  }
+
   private static long bucketCount(MetricTimeseriesTop data, String group, Instant bucketTime) {
     return data.series().stream()
       .filter(series -> group.equals(series.group()))
@@ -421,6 +486,48 @@ class TopTimeseriesQueryTest {
       .POST()
       .asString();
     assertThat(res.statusCode()).isEqualTo(204);
+  }
+
+  private void seedGaugeMinute(String app, String environment, Instant minute, String pod, String metricsJson) {
+    final String payload = """
+      {
+        "v": 2,
+        "eventTime": %d,
+        "appName": "%s",
+        "environment": "%s",
+        "instanceId": "%s",
+        "metrics": [
+          %s
+        ]
+      }
+      """.formatted(minute.toEpochMilli(), app, environment, pod, metricsJson);
+    final HttpResponse<String> res = httpClient.request()
+      .path("api/ingest/metrics")
+      .header("Content-Type", "application/json")
+      .header("Insight-Key", "testHash")
+      .body(payload)
+      .POST()
+      .asString();
+    assertThat(res.statusCode()).isEqualTo(204);
+  }
+
+  private void awaitGaugeEntries(String app, int expected) {
+    for (int i = 0; i < 200; i++) {
+      final int count = new QDGaugeEntry(database)
+        .app.name.eq(app)
+        .findCount();
+      if (count >= expected) {
+        return;
+      }
+      try {
+        Thread.sleep(25);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return;
+      }
+    }
+    throw new AssertionError("Timed out waiting for " + expected
+      + " gauge_entry rows for app '" + app + "'");
   }
 
   /**

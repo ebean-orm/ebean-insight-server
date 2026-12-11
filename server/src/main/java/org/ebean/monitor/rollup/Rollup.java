@@ -89,7 +89,7 @@ public class Rollup {
     final QDGaugeAgg a = QDGaugeAgg.alias();
 
     new QDGaugeAgg()
-      .select(a.env, a.app, a.metric, a.eventTime, a.count, a.total, a.max)
+      .select(a.env, a.app, a.pod, a.metric, a.eventTime, a.count, a.total, a.max)
       .eventTime.eq(eventTime)
       .findEach(entry -> {
         add(entry.asRollup());

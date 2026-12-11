@@ -1237,7 +1237,7 @@ public final class V1QueryService {
     return Map.copyOf(values);
   }
 
-  /** Per-bucket gauge time-series grouped by application pod from raw gauge samples. */
+  /** Per-bucket gauge time-series grouped by application pod from gauge rollups. */
   private MetricTimeseriesTop getPodGaugeTimeseries(String appName, String name,
                                                     @Nullable Long sinceMinutes, @Nullable Long sinceHours,
                                                     @Nullable String env, Instant from, Instant to) {
@@ -1258,7 +1258,7 @@ public final class V1QueryService {
     final String envPredicate = envId == null ? "" : "and g.env_id = :envId";
     final SqlQuery groupQuery = DB.sqlQuery("""
         select distinct p.name as grp
-        from ebean_insight.gauge_entry g
+        from %s g
         join ebean_insight.app_metric m on m.id = g.metric_id
         join ebean_insight.app_pod p on p.id = g.pod_id
         where g.event_time > :from
@@ -1267,7 +1267,7 @@ public final class V1QueryService {
           and m.name = :name
           %s
         order by grp
-        """.formatted(envPredicate))
+        """.formatted(table, envPredicate))
       .setLabel("getPodGaugeTimeseriesGroups")
       .setParameter("from", window.from())
       .setParameter("to", window.to())
@@ -1299,8 +1299,8 @@ public final class V1QueryService {
                  cast(floor(extract(epoch from g.event_time) / :step) as bigint) * :step
                ) as event_time,
                p.name as grp,
-               max(g.value)::numeric as total
-        from ebean_insight.gauge_entry g
+               max(g.max)::numeric as total
+        from %s g
         join ebean_insight.app_metric m on m.id = g.metric_id
         join ebean_insight.app_pod p on p.id = g.pod_id
         where g.event_time > :from
@@ -1314,7 +1314,7 @@ public final class V1QueryService {
       from grid cross join groups
       left join data on data.event_time = grid.event_time and data.grp = groups.grp
       order by grid.event_time, groups.grp
-      """.formatted(groupValues, envPredicate);
+      """.formatted(groupValues, table, envPredicate);
     final SqlQuery query = DB.sqlQuery(sql)
       .setLabel("getPodGaugeTimeseries")
       .setParameter("from", window.from())
@@ -1385,7 +1385,7 @@ public final class V1QueryService {
     final String envPredicate = envId == null ? "" : "and g.env_id = :envId";
     final SqlQuery groupQuery = DB.sqlQuery("""
         select distinct p.name as pod, coalesce(m.tags ->> 'gc', 'total') as gc_type
-        from ebean_insight.gauge_entry g
+        from %s g
         join ebean_insight.app_metric m on m.id = g.metric_id
         join ebean_insight.app_pod p on p.id = g.pod_id
         where g.event_time > :from
@@ -1394,7 +1394,7 @@ public final class V1QueryService {
           and m.name = :name
           %s
         order by pod, gc_type
-        """.formatted(envPredicate))
+        """.formatted(table, envPredicate))
       .setLabel("getPodGcGaugeTimeseriesGroups")
       .setParameter("from", window.from())
       .setParameter("to", window.to())
@@ -1429,9 +1429,9 @@ public final class V1QueryService {
                ) as event_time,
                p.name as pod,
                coalesce(m.tags ->> 'gc', 'total') as gc_type,
-               sum(g.value)::numeric as total,
-               count(g.value) as sample_count
-        from ebean_insight.gauge_entry g
+               sum(g.total)::numeric as total,
+               sum(g.count) as sample_count
+        from %s g
         join ebean_insight.app_metric m on m.id = g.metric_id
         join ebean_insight.app_pod p on p.id = g.pod_id
         where g.event_time > :from
@@ -1447,7 +1447,7 @@ public final class V1QueryService {
         and data.pod = groups.pod and data.gc_type = groups.gc_type
       order by grid.event_time, groups.pod,
         case groups.gc_type when 'young' then 0 when 'concurrent' then 1 when 'full' then 2 else 3 end
-      """.formatted(groupValues, envPredicate);
+      """.formatted(groupValues, table, envPredicate);
     final SqlQuery query = DB.sqlQuery(sql)
       .setLabel("getPodGcGaugeTimeseries")
       .setParameter("from", window.from())

@@ -16,7 +16,7 @@ import static io.ebean.annotation.PartitionMode.DAY;
 public abstract class BaseGaugeRollup extends BaseGaugeEntry {
 
   public BaseGaugeRollup(Instant endTime, DGaugeRollup gauge) {
-    super(gauge.metric, gauge.env, gauge.app, endTime);
+    super(gauge.metric, gauge.env, gauge.app, gauge.getPod(), endTime);
     this.max = gauge.getMax();
     this.count = gauge.getCount();
     this.total = gauge.getTotal();

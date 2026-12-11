@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<migration xmlns="http://ebean-orm.github.io/xml/ns/dbmigration">
+    <changeSet type="apply">
+        <addColumn tableName="ebean_insight.gauge_d1">
+            <column name="pod_id" type="integer"/>
+        </addColumn>
+        <addColumn tableName="ebean_insight.gauge_m1">
+            <column name="pod_id" type="integer"/>
+        </addColumn>
+        <addColumn tableName="ebean_insight.gauge_m10">
+            <column name="pod_id" type="integer"/>
+        </addColumn>
+        <addColumn tableName="ebean_insight.gauge_m60">
+            <column name="pod_id" type="integer"/>
+        </addColumn>
+        <createIndex indexName="ix_gauge_m1_app_id_event_time" tableName="ebean_insight.gauge_m1" columns="app_id,event_time"/>
+    </changeSet>
+</migration>
