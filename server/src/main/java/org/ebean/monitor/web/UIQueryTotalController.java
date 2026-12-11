@@ -41,6 +41,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Dashboard page rendering the "Total Query execution time" stacked-bar
@@ -79,6 +82,7 @@ public class UIQueryTotalController {
 
   private final V1QueryService service;
   private final Jsonb chartJsonb;
+  private final DashboardQueryExecutor dashboardQueryExecutor;
 
   private record QueryTotalRequest(String app, String env, RangeOption range,
                                    @Nullable Instant from, @Nullable Instant to,
@@ -133,9 +137,10 @@ public class UIQueryTotalController {
                          double elapsedSeconds) {
   }
 
-  public UIQueryTotalController(V1QueryService service) {
+  public UIQueryTotalController(V1QueryService service, DashboardQueryExecutor dashboardQueryExecutor) {
     this.service = service;
     this.chartJsonb = Jsonb.builder().serializeNulls(true).build();
+    this.dashboardQueryExecutor = dashboardQueryExecutor;
   }
 
   @Get("top")
@@ -347,11 +352,100 @@ public class UIQueryTotalController {
                                        @Nullable Instant from, @Nullable Instant to, long windowMinutes,
                                        boolean compactLayout, String timezone) {
     final boolean queryDashboard = service.isQueryDashboardEnabled(selectedApp);
-    final MetricTimeseriesTop data = queryDashboard
-      ? topTimeseries(selectedApp, selectedEnv, from, to, windowMinutes)
-      : MetricTimeseriesTop.builder().series(List.of()).build();
+    final boolean datasourcePoolDashboard = service.isDatasourcePoolDashboardEnabled(selectedApp);
+    final boolean webApiDashboard = service.isWebApiDashboardEnabled(selectedApp);
+    final boolean httpServerDashboard = service.isHttpServerDashboardEnabled(selectedApp);
+    final boolean dmlDashboard = service.isDmlDashboardEnabled(selectedApp);
+    final boolean appComponentDashboard = service.isAppComponentDashboardEnabled(selectedApp);
+    final boolean jvmDashboard = service.isJvmDashboardEnabled(selectedApp);
+    final MetricTimeseriesTop emptyTimeseries = emptyTimeseriesTop();
+
+    final CompletableFuture<MetricTimeseriesTop> queryDataFuture = submitIf(queryDashboard,
+      () -> topTimeseries(selectedApp, selectedEnv, from, to, windowMinutes), emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> datasourcePoolFuture = submitIf(datasourcePoolDashboard,
+      () -> service.getGaugeTimeseries(selectedApp, "datasource.pool.size", "type",
+        from == null ? windowMinutes : null, null,
+        selectedEnv.isBlank() ? null : selectedEnv, from, to), emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> datasourcePoolTimingFuture = submitIf(datasourcePoolDashboard,
+      () -> service.getDatasourcePoolTimingTimeseries(selectedApp,
+        from == null ? windowMinutes : null, null,
+        selectedEnv.isBlank() ? null : selectedEnv, from, to), emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> webApiFuture = submitIf(webApiDashboard,
+      () -> timerTimeseries(selectedApp, WEB_API_METRIC_NAME, selectedEnv, from, to, windowMinutes),
+      emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> httpRouteFuture = submitIf(httpServerDashboard,
+      () -> httpServerTimeseries(selectedApp, HttpServerMetricGroup.ROUTE,
+        selectedEnv, from, to, windowMinutes), emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> httpStatusClassFuture = submitIf(httpServerDashboard,
+      () -> httpServerTimeseries(selectedApp, HttpServerMetricGroup.STATUS_CLASS,
+        selectedEnv, from, to, windowMinutes), emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> httpErrorRouteFuture = submitIf(httpServerDashboard,
+      () -> httpServerTimeseries(selectedApp, HttpServerMetricGroup.ERROR_ROUTE_STATUS,
+        selectedEnv, from, to, windowMinutes), emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> dmlFuture = submitIf(dmlDashboard,
+      () -> timerTimeseries(selectedApp, DML_METRIC_NAME, selectedEnv, from, to, windowMinutes),
+      emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> appComponentFuture = submitIf(appComponentDashboard,
+      () -> timerTimeseries(selectedApp, APP_COMPONENT_METRIC_NAME, selectedEnv, from, to, windowMinutes),
+      emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> jvmRssFuture = submitIf(jvmDashboard,
+      () -> jvmGaugeTimeseries(selectedApp, selectedEnv, JVM_MEMORY_RSS, from, to, windowMinutes),
+      emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> jvmHeapFuture = submitIf(jvmDashboard,
+      () -> jvmGaugeTimeseries(selectedApp, selectedEnv, JVM_MEMORY_HEAP, from, to, windowMinutes),
+      emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> jvmCpuUserFuture = submitIf(jvmDashboard,
+      () -> jvmGaugeTimeseries(selectedApp, selectedEnv, JVM_CPU_USER_MICROS, from, to, windowMinutes),
+      emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> jvmCpuSystemFuture = submitIf(jvmDashboard,
+      () -> jvmGaugeTimeseries(selectedApp, selectedEnv, JVM_CPU_SYSTEM_MICROS, from, to, windowMinutes),
+      emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> jvmGcTimeFuture = submitIf(jvmDashboard,
+      () -> jvmGcGaugeTimeseries(selectedApp, selectedEnv, JVM_GC_TIME, from, to, windowMinutes),
+      emptyTimeseries);
+    final CompletableFuture<MetricTimeseriesTop> jvmGcCountFuture = submitIf(jvmDashboard,
+      () -> jvmGcGaugeTimeseries(selectedApp, selectedEnv, JVM_GC_COUNT, from, to, windowMinutes),
+      emptyTimeseries);
+
+    final CompletableFuture<List<TopGroup>> topByTimeFuture = submitIf(queryDataFuture,
+      queryData -> !compactLayout && queryData.series().size() > 1,
+      () -> topMetrics(selectedApp, "total", selectedEnv, from, to, windowMinutes), List.of());
+    final CompletableFuture<List<TopGroup>> topByMeanFuture = submitIf(queryDataFuture,
+      queryData -> !compactLayout && queryData.series().size() > 1,
+      () -> topMetrics(selectedApp, "mean", selectedEnv, from, to, windowMinutes), List.of());
+    final CompletableFuture<List<TopGroup>> httpRouteTopByTimeFuture = submitIf(httpRouteFuture,
+      httpRouteData -> httpServerDashboard && !compactLayout && httpRouteData.series().size() > 1,
+      () -> topHttpRouteMetrics(selectedApp, "total", selectedEnv, from, to, windowMinutes), List.of());
+    final CompletableFuture<List<TopGroup>> httpRouteTopByMeanFuture = submitIf(httpRouteFuture,
+      httpRouteData -> httpServerDashboard && !compactLayout && httpRouteData.series().size() > 1,
+      () -> topHttpRouteMetrics(selectedApp, "mean", selectedEnv, from, to, windowMinutes), List.of());
+
+    CompletableFuture.allOf(queryDataFuture, datasourcePoolFuture, datasourcePoolTimingFuture,
+      webApiFuture, httpRouteFuture, httpStatusClassFuture, httpErrorRouteFuture, dmlFuture,
+      appComponentFuture, jvmRssFuture, jvmHeapFuture, jvmCpuUserFuture, jvmCpuSystemFuture,
+      jvmGcTimeFuture, jvmGcCountFuture).join();
+
+    final MetricTimeseriesTop data = queryDataFuture.join();
+    final MetricTimeseriesTop datasourcePoolData = datasourcePoolFuture.join();
+    final MetricTimeseriesTop datasourcePoolTimingData = datasourcePoolTimingFuture.join();
+    final MetricTimeseriesTop webApiData = webApiFuture.join();
+    final MetricTimeseriesTop httpRouteData = httpRouteFuture.join();
+    final MetricTimeseriesTop httpStatusClassData = httpStatusClassFuture.join();
+    final MetricTimeseriesTop httpErrorRouteData = httpErrorRouteFuture.join();
+    final MetricTimeseriesTop dmlData = dmlFuture.join();
+    final MetricTimeseriesTop appComponentData = appComponentFuture.join();
+    final MetricTimeseriesTop jvmRssData = jvmRssFuture.join();
+    final MetricTimeseriesTop jvmHeapData = jvmHeapFuture.join();
+    final MetricTimeseriesTop jvmCpuUserData = jvmCpuUserFuture.join();
+    final MetricTimeseriesTop jvmCpuSystemData = jvmCpuSystemFuture.join();
+    final MetricTimeseriesTop jvmGcTimeData = jvmGcTimeFuture.join();
+    final MetricTimeseriesTop jvmGcCountData = jvmGcCountFuture.join();
+
     final List<MetricTimeseriesTopSeries> series = data.series();
     final boolean queryData = queryDashboard && !series.isEmpty();
+    final boolean showTopRankings = queryData && !compactLayout && series.size() > 1;
+    final boolean showHttpRouteTopRankings =
+      httpServerDashboard && !compactLayout && httpRouteData.series().size() > 1;
     final List<MetricTimeBucket> firstBuckets = queryData
       ? series.get(0).buckets()
       : List.of();
@@ -402,28 +496,18 @@ public class UIQueryTotalController {
     final ChartData meanMaxMean = queryData ? derivedChartData(data, false) : emptyDataChart();
     final ChartData meanMaxMax = queryData ? derivedChartData(data, true) : emptyDataChart();
     final ChartData meanMaxCount = queryData ? countChartData(data) : emptyDataChart();
-    final boolean showTopRankings = queryData && !compactLayout && series.size() > 1;
     final ChartData topByTime = showTopRankings
-      ? rankingChartData(topMetrics(selectedApp, "total", selectedEnv, from, to, windowMinutes), false)
+      ? rankingChartData(topByTimeFuture.join(), false)
       : emptyDataChart();
     final ChartData topByMean = showTopRankings
-      ? rankingChartData(topMetrics(selectedApp, "mean", selectedEnv, from, to, windowMinutes), true)
+      ? rankingChartData(topByMeanFuture.join(), true)
       : emptyDataChart();
-    final boolean datasourcePoolDashboard = service.isDatasourcePoolDashboardEnabled(selectedApp);
     final ChartData datasourcePool = datasourcePoolDashboard
-      ? gaugeChartData(service.getGaugeTimeseries(selectedApp, "datasource.pool.size", "type",
-        from == null ? windowMinutes : null, null,
-        selectedEnv.isBlank() ? null : selectedEnv, from, to))
+      ? gaugeChartData(datasourcePoolData)
       : emptyDataChart();
     final ChartData datasourcePoolTiming = datasourcePoolDashboard
-      ? timingChartData(service.getDatasourcePoolTimingTimeseries(selectedApp,
-        from == null ? windowMinutes : null, null,
-        selectedEnv.isBlank() ? null : selectedEnv, from, to), poolColors(datasourcePool))
+      ? timingChartData(datasourcePoolTimingData, poolColors(datasourcePool))
       : emptyDataChart();
-    final boolean webApiDashboard = service.isWebApiDashboardEnabled(selectedApp);
-    final MetricTimeseriesTop webApiData = webApiDashboard
-      ? timerTimeseries(selectedApp, "web.api", selectedEnv, from, to, windowMinutes)
-      : MetricTimeseriesTop.builder().series(List.of()).build();
     final ChartData webApi = webApiDashboard ? timerChartData(webApiData, "total") : emptyDataChart();
     final ChartData webApiMean = webApiDashboard
       ? timerChartData(webApiData, "mean") : emptyDataChart();
@@ -441,17 +525,6 @@ public class UIQueryTotalController {
     final String webApiRate = formatRate(webApiExecutions / elapsedSeconds);
     final String queryLoad = formatRate(totalMicros / 1_000_000d / elapsedSeconds);
     final String webApiLoad = formatRate(webApiMicros / 1_000_000d / elapsedSeconds);
-    final boolean httpServerDashboard = service.isHttpServerDashboardEnabled(selectedApp);
-    final MetricTimeseriesTop httpRouteData = httpServerDashboard
-      ? httpServerTimeseries(selectedApp, HttpServerMetricGroup.ROUTE, selectedEnv, from, to, windowMinutes)
-      : MetricTimeseriesTop.builder().series(List.of()).build();
-    final MetricTimeseriesTop httpStatusClassData = httpServerDashboard
-      ? httpServerTimeseries(selectedApp, HttpServerMetricGroup.STATUS_CLASS, selectedEnv, from, to, windowMinutes)
-      : MetricTimeseriesTop.builder().series(List.of()).build();
-    final MetricTimeseriesTop httpErrorRouteData = httpServerDashboard
-      ? httpServerTimeseries(selectedApp, HttpServerMetricGroup.ERROR_ROUTE_STATUS,
-        selectedEnv, from, to, windowMinutes)
-      : MetricTimeseriesTop.builder().series(List.of()).build();
     final ChartData httpRoute = httpServerDashboard
       ? timerChartData(httpRouteData, "total") : emptyDataChart();
     final ChartData httpRouteMean = httpServerDashboard
@@ -467,13 +540,11 @@ public class UIQueryTotalController {
       ? httpErrorRouteChartData(httpErrorRouteData) : emptyDataChart();
     final List<String> httpRouteGroups = httpRouteData.series().stream()
       .map(MetricTimeseriesTopSeries::group).toList();
-    final boolean showHttpRouteTopRankings =
-      httpServerDashboard && !compactLayout && httpRouteData.series().size() > 1;
     final ChartData httpRouteTopByTime = showHttpRouteTopRankings
-      ? rankingChartData(topHttpRouteMetrics(selectedApp, "total", selectedEnv, from, to, windowMinutes), false)
+      ? rankingChartData(httpRouteTopByTimeFuture.join(), false)
       : emptyDataChart();
     final ChartData httpRouteTopByMean = showHttpRouteTopRankings
-      ? rankingChartData(topHttpRouteMetrics(selectedApp, "mean", selectedEnv, from, to, windowMinutes), true)
+      ? rankingChartData(httpRouteTopByMeanFuture.join(), true)
       : emptyDataChart();
     final List<String> httpErrorRouteGroups = httpErrorRouteData.series().stream()
       .map(MetricTimeseriesTopSeries::group).toList();
@@ -491,10 +562,6 @@ public class UIQueryTotalController {
     final String httpServer5xxRate = formatRate(httpServer5xxExecutions / elapsedSeconds);
     final String httpServer5xxPercent = formatRate(httpStatusExecutions == 0L
       ? 0d : 100d * httpServer5xxExecutions / httpStatusExecutions);
-    final boolean dmlDashboard = service.isDmlDashboardEnabled(selectedApp);
-    final MetricTimeseriesTop dmlData = dmlDashboard
-      ? timerTimeseries(selectedApp, DML_METRIC_NAME, selectedEnv, from, to, windowMinutes)
-      : MetricTimeseriesTop.builder().series(List.of()).build();
     final ChartData dml = dmlDashboard ? timerChartData(dmlData, "total") : emptyDataChart();
     final ChartData dmlMean = dmlDashboard ? timerChartData(dmlData, "mean") : emptyDataChart();
     final ChartData dmlMax = dmlDashboard ? timerChartData(dmlData, "max") : emptyDataChart();
@@ -507,10 +574,6 @@ public class UIQueryTotalController {
       .mapToLong(MetricTimeseriesTopSeries::totalMicros).sum();
     final String dmlRate = formatRate(dmlExecutions / elapsedSeconds);
     final String dmlLoad = formatRate(dmlMicros / 1_000_000d / elapsedSeconds);
-    final boolean appComponentDashboard = service.isAppComponentDashboardEnabled(selectedApp);
-    final MetricTimeseriesTop appComponentData = appComponentDashboard
-      ? timerTimeseries(selectedApp, APP_COMPONENT_METRIC_NAME, selectedEnv, from, to, windowMinutes)
-      : MetricTimeseriesTop.builder().series(List.of()).build();
     final ChartData appComponent = appComponentDashboard
       ? timerChartData(appComponentData, "total") : emptyDataChart();
     final ChartData appComponentMean = appComponentDashboard
@@ -527,18 +590,17 @@ public class UIQueryTotalController {
       .mapToLong(MetricTimeseriesTopSeries::totalMicros).sum();
     final String appComponentRate = formatRate(appComponentExecutions / elapsedSeconds);
     final String appComponentLoad = formatRate(appComponentMicros / 1_000_000d / elapsedSeconds);
-    final boolean jvmDashboard = service.isJvmDashboardEnabled(selectedApp);
     final ChartData jvmMemory = jvmDashboard
-      ? jvmMemoryChartData(selectedApp, selectedEnv, from, to, windowMinutes)
+      ? jvmMemoryChartData(jvmRssData, jvmHeapData)
       : emptyDataChart();
     final ChartData jvmCpu = jvmDashboard
-      ? jvmCpuChartData(selectedApp, selectedEnv, from, to, windowMinutes)
+      ? jvmCpuChartData(jvmCpuUserData, jvmCpuSystemData)
       : emptyDataChart();
     final ChartData jvmGcTime = jvmDashboard
-      ? jvmGcChartData(jvmGcGaugeTimeseries(selectedApp, selectedEnv, JVM_GC_TIME, from, to, windowMinutes))
+      ? jvmGcChartData(jvmGcTimeData)
       : emptyDataChart();
     final ChartData jvmGcCount = jvmDashboard
-      ? jvmGcChartData(jvmGcGaugeTimeseries(selectedApp, selectedEnv, JVM_GC_COUNT, from, to, windowMinutes))
+      ? jvmGcChartData(jvmGcCountData)
       : emptyDataChart();
 
     final boolean hasData = hasDashboardData(queryData, datasourcePool, datasourcePoolTiming,
@@ -560,6 +622,22 @@ public class UIQueryTotalController {
       appComponentDashboard, appComponentGroups, appComponent, appComponentMean,
       appComponentMax, appComponentCount, appComponentRate, appComponentLoad,
       showHttpRouteTopRankings, httpRouteTopByTime, httpRouteTopByMean);
+  }
+
+  private <T> CompletableFuture<T> submitIf(boolean enabled, Supplier<T> query, T emptyResult) {
+    return enabled
+      ? dashboardQueryExecutor.submit(query)
+      : CompletableFuture.completedFuture(emptyResult);
+  }
+
+  private <S, T> CompletableFuture<T> submitIf(CompletableFuture<S> dependency,
+                                                Predicate<S> enabled, Supplier<T> query,
+                                                T emptyResult) {
+    return dependency.thenCompose(value -> submitIf(enabled.test(value), query, emptyResult));
+  }
+
+  private static MetricTimeseriesTop emptyTimeseriesTop() {
+    return MetricTimeseriesTop.builder().series(List.of()).build();
   }
 
   static boolean hasDashboardData(boolean queryData, ChartData... charts) {
@@ -808,20 +886,8 @@ public class UIQueryTotalController {
       allClasses.bucketMinutes());
   }
 
-  private ChartData jvmMemoryChartData(String app, String env, @Nullable Instant from,
-                                       @Nullable Instant to, long windowMinutes) {
-    final MetricTimeseriesTop rss = jvmGaugeTimeseries(app, env, JVM_MEMORY_RSS, from, to, windowMinutes);
-    final MetricTimeseriesTop heap = jvmGaugeTimeseries(app, env, JVM_MEMORY_HEAP, from, to, windowMinutes);
+  private ChartData jvmMemoryChartData(MetricTimeseriesTop rss, MetricTimeseriesTop heap) {
     return jvmMetricChartData(List.of(new JvmMetric("RSS", rss), new JvmMetric("Heap", heap)));
-  }
-
-  private ChartData jvmCpuChartData(String app, String env, @Nullable Instant from,
-                                    @Nullable Instant to, long windowMinutes) {
-    final MetricTimeseriesTop user = jvmGaugeTimeseries(
-      app, env, JVM_CPU_USER_MICROS, from, to, windowMinutes);
-    final MetricTimeseriesTop system = jvmGaugeTimeseries(
-      app, env, JVM_CPU_SYSTEM_MICROS, from, to, windowMinutes);
-    return jvmCpuChartData(user, system);
   }
 
   private MetricTimeseriesTop jvmGcGaugeTimeseries(String app, String env, String name,
