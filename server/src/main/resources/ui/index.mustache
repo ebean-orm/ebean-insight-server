@@ -34,46 +34,46 @@
                 <td>
                   <div class="app-dashboard-actions">
                     <a class="dashboard-toggle{{#httpServerEnabled}} is-enabled{{/httpServerEnabled}}"
-                       href="{{httpServerConfigUrl}}">
+                       href="{{httpServerConfigUrl}}"
+                       aria-label="HTTP dashboard {{#httpServerEnabled}}enabled{{/httpServerEnabled}}{{^httpServerEnabled}}disabled{{/httpServerEnabled}}">
                       <span class="dashboard-toggle-indicator" aria-hidden="true"></span>
-                      {{#httpServerEnabled}}HTTP server{{/httpServerEnabled}}
-                      {{^httpServerEnabled}}Enable HTTP server{{/httpServerEnabled}}
+                      HTTP
                     </a>
                     <a class="dashboard-toggle{{#webApiEnabled}} is-enabled{{/webApiEnabled}}"
-                       href="{{webApiConfigUrl}}">
+                       href="{{webApiConfigUrl}}"
+                       aria-label="Web API dashboard {{#webApiEnabled}}enabled{{/webApiEnabled}}{{^webApiEnabled}}disabled{{/webApiEnabled}}">
                       <span class="dashboard-toggle-indicator" aria-hidden="true"></span>
-                      {{#webApiEnabled}}Web API{{/webApiEnabled}}
-                      {{^webApiEnabled}}Enable Web API{{/webApiEnabled}}
+                      Web API
                     </a>
                     <a class="dashboard-toggle{{#appComponentEnabled}} is-enabled{{/appComponentEnabled}}"
-                       href="{{appComponentConfigUrl}}">
+                       href="{{appComponentConfigUrl}}"
+                       aria-label="App Components dashboard {{#appComponentEnabled}}enabled{{/appComponentEnabled}}{{^appComponentEnabled}}disabled{{/appComponentEnabled}}">
                       <span class="dashboard-toggle-indicator" aria-hidden="true"></span>
-                      {{#appComponentEnabled}}Application components{{/appComponentEnabled}}
-                      {{^appComponentEnabled}}Enable application components{{/appComponentEnabled}}
+                      App Components
                     </a>
                     <a class="dashboard-toggle{{#queryEnabled}} is-enabled{{/queryEnabled}}"
-                       href="{{queryConfigUrl}}">
+                       href="{{queryConfigUrl}}"
+                       aria-label="Query dashboard {{#queryEnabled}}enabled{{/queryEnabled}}{{^queryEnabled}}disabled{{/queryEnabled}}">
                       <span class="dashboard-toggle-indicator" aria-hidden="true"></span>
-                      {{#queryEnabled}}Query{{/queryEnabled}}
-                      {{^queryEnabled}}Enable Query{{/queryEnabled}}
+                      Query
                     </a>
                     <a class="dashboard-toggle{{#dmlEnabled}} is-enabled{{/dmlEnabled}}"
-                       href="{{dmlConfigUrl}}">
+                       href="{{dmlConfigUrl}}"
+                       aria-label="DML dashboard {{#dmlEnabled}}enabled{{/dmlEnabled}}{{^dmlEnabled}}disabled{{/dmlEnabled}}">
                       <span class="dashboard-toggle-indicator" aria-hidden="true"></span>
-                      {{#dmlEnabled}}DML{{/dmlEnabled}}
-                      {{^dmlEnabled}}Enable DML{{/dmlEnabled}}
+                      DML
                     </a>
                     <a class="dashboard-toggle{{#datasourcePoolEnabled}} is-enabled{{/datasourcePoolEnabled}}"
-                       href="{{datasourcePoolConfigUrl}}">
+                       href="{{datasourcePoolConfigUrl}}"
+                       aria-label="Datasource pool dashboard {{#datasourcePoolEnabled}}enabled{{/datasourcePoolEnabled}}{{^datasourcePoolEnabled}}disabled{{/datasourcePoolEnabled}}">
                       <span class="dashboard-toggle-indicator" aria-hidden="true"></span>
-                      {{#datasourcePoolEnabled}}Datasource pool{{/datasourcePoolEnabled}}
-                      {{^datasourcePoolEnabled}}Enable datasource pool{{/datasourcePoolEnabled}}
+                      Datasource
                     </a>
                     <a class="dashboard-toggle{{#jvmEnabled}} is-enabled{{/jvmEnabled}}"
-                       href="{{jvmConfigUrl}}">
+                       href="{{jvmConfigUrl}}"
+                       aria-label="JVM dashboard {{#jvmEnabled}}enabled{{/jvmEnabled}}{{^jvmEnabled}}disabled{{/jvmEnabled}}">
                       <span class="dashboard-toggle-indicator" aria-hidden="true"></span>
-                      {{#jvmEnabled}}JVM{{/jvmEnabled}}
-                      {{^jvmEnabled}}Enable JVM{{/jvmEnabled}}
+                      JVM
                     </a>
                   </div>
                 </td>
