@@ -973,7 +973,7 @@ public final class V1QueryService {
       """
       + (window.hasTo() ? "  and t.event_time <= :to\n" : "")
       + """
-          and m.app_id = :appId
+          and t.app_id = :appId
           and m.name = :name
       """
       + (envId == null ? "" : "  and t.env_id = :envId\n")
@@ -1135,7 +1135,7 @@ public final class V1QueryService {
         join ebean_insight.app_metric m on m.id = t.metric_id
         where t.event_time > :from
           and t.event_time <= :to
-          and m.app_id = :appId
+          and t.app_id = :appId
           and m.name = :name
           and m.tags ->> :by is not null
           %s
@@ -1544,7 +1544,7 @@ public final class V1QueryService {
         join ebean_insight.app_metric m on m.id = t.metric_id
         where t.event_time > :from
           and t.event_time <= :to
-          and m.app_id = :appId
+          and t.app_id = :appId
           and m.name in (:waitName, :acquireName)
           and m.tags ->> 'type' is not null
           %s
@@ -1593,7 +1593,7 @@ public final class V1QueryService {
         join ebean_insight.app_metric m on m.id = t.metric_id
         where t.event_time > :from
           and t.event_time <= :to
-          and m.app_id = :appId
+          and t.app_id = :appId
           and m.name in (:waitName, :acquireName)
           %s
         group by 1, 2, 3
@@ -1686,7 +1686,7 @@ public final class V1QueryService {
       from %s t
       join ebean_insight.app_metric m on m.id = t.metric_id
       where t.event_time > :from
-        and m.app_id = :appId
+        and t.app_id = :appId
       """
       + (window.hasTo() ? "  and t.event_time <= :to\n" : "")
       + (isBlank(name) ? "" : "  and m.name = :name\n")
@@ -1770,7 +1770,7 @@ public final class V1QueryService {
         join ebean_insight.app_metric m on m.id = t.metric_id
         where t.event_time > :from
           and t.event_time <= :to
-          and m.app_id = :appId
+          and t.app_id = :appId
         """
       + (isBlank(name) ? "" : "    and m.name = :name\n")
       + (isBlank(kind) ? "" : "    and m.tags ->> 'kind' = :kind\n")
@@ -1849,7 +1849,7 @@ public final class V1QueryService {
         from %s t
         join ebean_insight.app_metric m on m.id = t.metric_id
         where t.event_time > :from
-          and m.app_id = :appId
+          and t.app_id = :appId
           and m.tags ->> 'label' = :label
           and m.name = :name
         """
@@ -1911,7 +1911,7 @@ public final class V1QueryService {
       from %s t
       join ebean_insight.app_metric m on m.id = t.metric_id
       where t.event_time > :from
-        and m.app_id = :appId
+        and t.app_id = :appId
       """
       + (isBlank(name) ? "" : "  and m.name = :name\n")
       + (isBlank(kind) ? "" : "  and m.tags ->> 'kind' = :kind\n")

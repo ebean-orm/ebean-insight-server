@@ -9,7 +9,7 @@ import java.time.Instant;
 import static io.ebean.annotation.PartitionMode.DAY;
 
 @DbPartition(mode = DAY, property = "eventTime")
-@Index(columnNames = "app_id")
+@Index(columnNames = {"app_id", "event_time"})
 @Index(columnNames = "env_id")
 @Index(columnNames = "metric_id")
 @MappedSuperclass

@@ -13,7 +13,7 @@ import static io.ebean.annotation.PartitionMode.DAY;
  * Timed metric 10 minute rollup aggregation.
  */
 @DbPartition(mode = DAY, property = "eventTime")
-@Index(columnNames = "app_id")
+@Index(columnNames = {"app_id", "event_time"})
 @Index(columnNames = "env_id")
 @Index(columnNames = "metric_id")
 @Entity
