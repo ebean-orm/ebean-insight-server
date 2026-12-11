@@ -1,10 +1,8 @@
 package org.ebean.monitor.config;
 
-import io.avaje.jex.Jex;
 import io.avaje.jex.http.Context;
 import io.avaje.jex.http.HttpFilter;
 import io.avaje.jex.http.HttpResponseException;
-import io.avaje.jex.spi.JexPlugin;
 import io.avaje.oauth2.core.data.AccessToken;
 import io.avaje.oauth2.core.jwt.JwtVerifier;
 import io.avaje.oauth2.core.jwt.JwtVerifyException;
@@ -23,8 +21,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Verifies the auth wiring: the permit-list applied to the JwtAuthFilter
  * (/health + /api/ingest open, everything else enforced) and that the
- * JexPlugin registers the filter. Filter behaviour itself is covered by
- * avaje-oauth2-jex-jwtfilter's own tests.
+ * Jex auto-collects the root redirect and JWT filter beans; filter behaviour
+ * itself is covered by avaje-oauth2-jex-jwtfilter's own tests.
  */
 class AuthConfigurationTest {
 
@@ -140,20 +138,17 @@ class AuthConfigurationTest {
   }
 
   @Test
-  void authFilterPlugin_registersFilter() {
-    JwtAuthFilter authFilter = filter();
-    JexPlugin plugin = new AuthConfiguration().authFilterPlugin(authFilter);
-
-    CapturingJex jex = new CapturingJex();
-    plugin.apply(jex.asJex());
-
-    assertThat(jex.registered).isSameAs(authFilter);
+  void rootRedirect_redirectsWithoutAuth() {
+    FakeChain chain = new FakeChain();
+    new AuthConfiguration().rootRedirect().filter(context(null, "/"), chain);
+    assertThat(chain.proceeded).isFalse();
   }
 
   private static Context context(String authHeader, String path) {
     InvocationHandler handler = (p, method, args) -> switch (method.getName()) {
       case "header" -> "Authorization".equals(args[0]) ? authHeader : null;
       case "path" -> path;
+      case "redirect" -> null;
       case "attribute" -> p;
       case "toString" -> "FakeContext";
       case "hashCode" -> System.identityHashCode(p);
@@ -189,31 +184,4 @@ class AuthConfigurationTest {
     }
   }
 
-  /** Captures the HttpFilter registered via Jex.filter(...). */
-  private static final class CapturingJex {
-    HttpFilter registered;
-    private final Jex proxy;
-
-    CapturingJex() {
-      InvocationHandler handler = (p, method, args) -> {
-        if ("filter".equals(method.getName()) && args != null && args.length == 1
-          && args[0] instanceof HttpFilter f) {
-          registered = f;
-          return p;
-        }
-        return switch (method.getName()) {
-          case "toString" -> "CapturingJex";
-          case "hashCode" -> System.identityHashCode(p);
-          case "equals" -> p == args[0];
-          default -> p;
-        };
-      };
-      this.proxy = (Jex) Proxy.newProxyInstance(
-        Jex.class.getClassLoader(), new Class<?>[]{Jex.class}, handler);
-    }
-
-    Jex asJex() {
-      return proxy;
-    }
-  }
 }

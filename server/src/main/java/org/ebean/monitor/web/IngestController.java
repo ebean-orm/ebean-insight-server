@@ -49,6 +49,7 @@ final class IngestController {
   @Post("/metrics")
   void ingest(@Header("Insight-Key") String key, @Header("Content-Encoding") String encoding, Context context) {
     ingestKeyValidator.validate(key);
+    context.status(204);
     try {
       String content;
       if ("gzip".equals(encoding)) {
@@ -78,6 +79,7 @@ final class IngestController {
   @Post("/plans")
   void ingestQueryPlans(@Header("Insight-Key") String key, @Header("Content-Encoding") String encoding, Context context) {
     ingestKeyValidator.validate(key);
+    context.status(204);
     try {
       String content;
       if ("gzip".equals(encoding)) {

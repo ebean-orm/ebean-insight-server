@@ -3,10 +3,10 @@ package org.ebean.monitor.config;
 import io.avaje.config.Config;
 import io.avaje.inject.Bean;
 import io.avaje.inject.Factory;
+import io.avaje.inject.Priority;
 import io.avaje.inject.RequiresProperty;
 import io.avaje.jex.http.Context;
 import io.avaje.jex.http.HttpFilter;
-import io.avaje.jex.spi.JexPlugin;
 import io.avaje.oauth2.core.jwt.JwtVerifier;
 import io.avaje.oauth2.jex.jwtfilter.JwtAuthFilter;
 import org.ebean.monitor.web.ApiKeyValidator;
@@ -83,16 +83,13 @@ class AuthConfiguration {
   }
 
   /**
-   * Registers the auth filter with Jex. {@code HttpFilter} beans are not
-   * auto-collected by {@code configureWith}, so a JexPlugin performs the
-   * registration.
+   * Jex auto-collects this filter and the {@link JwtAuthFilter} bean through
+   * {@code configureWith}. The priority keeps the root redirect ahead of auth.
    */
   @Bean
-  JexPlugin authFilterPlugin(JwtAuthFilter jwtAuthFilter) {
-    return jex -> {
-      jex.filter(ROOT_REDIRECT);
-      jex.filter(jwtAuthFilter);
-    };
+  @Priority(-100)
+  HttpFilter rootRedirect() {
+    return ROOT_REDIRECT;
   }
 
   private static final class RootRedirectFilter implements HttpFilter {
