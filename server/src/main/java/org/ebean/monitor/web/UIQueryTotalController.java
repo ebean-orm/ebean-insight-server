@@ -76,6 +76,7 @@ public class UIQueryTotalController {
   private static final String JVM_CPU_SYSTEM_MICROS = "jvm.cgroup.cpu.systemMicros";
   private static final String JVM_GC_TIME = "jvm.gc.time";
   private static final String JVM_GC_COUNT = "jvm.gc.count";
+  private static final long JVM_POD_DETAIL_MAX_MINUTES = 7L * 24 * 60;
 
   private static final DateTimeFormatter BUCKET_LABEL_FORMAT =
     DateTimeFormatter.ofPattern("MM-dd HH:mm", Locale.US).withZone(ZoneOffset.UTC);
@@ -358,6 +359,7 @@ public class UIQueryTotalController {
     final boolean dmlDashboard = service.isDmlDashboardEnabled(selectedApp);
     final boolean appComponentDashboard = service.isAppComponentDashboardEnabled(selectedApp);
     final boolean jvmDashboard = service.isJvmDashboardEnabled(selectedApp);
+    final boolean aggregateJvmPods = windowMinutes > JVM_POD_DETAIL_MAX_MINUTES;
     final MetricTimeseriesTop emptyTimeseries = emptyTimeseriesTop();
 
     final CompletableFuture<MetricTimeseriesTop> queryDataFuture = submitIf(queryDashboard,
@@ -389,22 +391,22 @@ public class UIQueryTotalController {
       () -> timerTimeseries(selectedApp, APP_COMPONENT_METRIC_NAME, selectedEnv, from, to, windowMinutes),
       emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> jvmRssFuture = submitIf(jvmDashboard,
-      () -> jvmGaugeTimeseries(selectedApp, selectedEnv, JVM_MEMORY_RSS, from, to, windowMinutes),
+      () -> jvmMemoryTimeseries(selectedApp, selectedEnv, JVM_MEMORY_RSS, aggregateJvmPods, from, to, windowMinutes),
       emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> jvmHeapFuture = submitIf(jvmDashboard,
-      () -> jvmGaugeTimeseries(selectedApp, selectedEnv, JVM_MEMORY_HEAP, from, to, windowMinutes),
+      () -> jvmMemoryTimeseries(selectedApp, selectedEnv, JVM_MEMORY_HEAP, aggregateJvmPods, from, to, windowMinutes),
       emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> jvmCpuUserFuture = submitIf(jvmDashboard,
-      () -> jvmGaugeTimeseries(selectedApp, selectedEnv, JVM_CPU_USER_MICROS, from, to, windowMinutes),
+      () -> jvmCpuTimeseries(selectedApp, selectedEnv, JVM_CPU_USER_MICROS, aggregateJvmPods, from, to, windowMinutes),
       emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> jvmCpuSystemFuture = submitIf(jvmDashboard,
-      () -> jvmGaugeTimeseries(selectedApp, selectedEnv, JVM_CPU_SYSTEM_MICROS, from, to, windowMinutes),
+      () -> jvmCpuTimeseries(selectedApp, selectedEnv, JVM_CPU_SYSTEM_MICROS, aggregateJvmPods, from, to, windowMinutes),
       emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> jvmGcTimeFuture = submitIf(jvmDashboard,
-      () -> jvmGcGaugeTimeseries(selectedApp, selectedEnv, JVM_GC_TIME, from, to, windowMinutes),
+      () -> jvmGcGaugeTimeseries(selectedApp, selectedEnv, JVM_GC_TIME, aggregateJvmPods, from, to, windowMinutes),
       emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> jvmGcCountFuture = submitIf(jvmDashboard,
-      () -> jvmGcGaugeTimeseries(selectedApp, selectedEnv, JVM_GC_COUNT, from, to, windowMinutes),
+      () -> jvmGcGaugeTimeseries(selectedApp, selectedEnv, JVM_GC_COUNT, aggregateJvmPods, from, to, windowMinutes),
       emptyTimeseries);
 
     final CompletableFuture<List<TopGroup>> topByTimeFuture = submitIf(queryDataFuture,
@@ -594,7 +596,7 @@ public class UIQueryTotalController {
       ? jvmMemoryChartData(jvmRssData, jvmHeapData)
       : emptyDataChart();
     final ChartData jvmCpu = jvmDashboard
-      ? jvmCpuChartData(jvmCpuUserData, jvmCpuSystemData)
+      ? jvmCpuChartData(jvmCpuUserData, jvmCpuSystemData, aggregateJvmPods)
       : emptyDataChart();
     final ChartData jvmGcTime = jvmDashboard
       ? jvmGcChartData(jvmGcTimeData)
@@ -890,19 +892,27 @@ public class UIQueryTotalController {
     return jvmMetricChartData(List.of(new JvmMetric("RSS", rss), new JvmMetric("Heap", heap)));
   }
 
-  private MetricTimeseriesTop jvmGcGaugeTimeseries(String app, String env, String name,
+  private MetricTimeseriesTop jvmGcGaugeTimeseries(String app, String env, String name, boolean aggregatePods,
                                                    @Nullable Instant from, @Nullable Instant to,
                                                    long windowMinutes) {
-    return service.getPodGcGaugeTimeseries(app, name,
+    return service.getJvmGcGaugeTimeseries(app, name, aggregatePods,
       from == null ? windowMinutes : null, null,
       env.isBlank() ? null : env, from, to);
   }
 
-  private MetricTimeseriesTop jvmGaugeTimeseries(String app, String env, String name,
-                                                 @Nullable Instant from, @Nullable Instant to,
-                                                 long windowMinutes) {
-    return service.getGaugeTimeseries(app, name, "pod",
-      from == null ? windowMinutes : null, null,
+  private MetricTimeseriesTop jvmMemoryTimeseries(String app, String env, String name, boolean aggregatePods,
+                                                  @Nullable Instant from, @Nullable Instant to,
+                                                  long windowMinutes) {
+    return service.getJvmMemoryTimeseries(app, name, aggregatePods,
+      from == null ? windowMinutes : null,
+      env.isBlank() ? null : env, from, to);
+  }
+
+  private MetricTimeseriesTop jvmCpuTimeseries(String app, String env, String name, boolean aggregatePods,
+                                               @Nullable Instant from, @Nullable Instant to,
+                                               long windowMinutes) {
+    return service.getJvmCpuTimeseries(app, name, aggregatePods,
+      from == null ? windowMinutes : null,
       env.isBlank() ? null : env, from, to);
   }
 
@@ -941,7 +951,8 @@ public class UIQueryTotalController {
     return new ChartData(labels, timestamps, datasets, first.bucketMinutes());
   }
 
-  private ChartData jvmCpuChartData(MetricTimeseriesTop user, MetricTimeseriesTop system) {
+  private ChartData jvmCpuChartData(MetricTimeseriesTop user, MetricTimeseriesTop system,
+                                    boolean aggregatePods) {
     final MetricTimeseriesTop first = !user.series().isEmpty() ? user : system;
     if (first.series().isEmpty()) {
       return emptyDataChart();
@@ -963,14 +974,22 @@ public class UIQueryTotalController {
       final MetricTimeseriesTopSeries systemSeries = systemByPod.get(pod);
       if (systemSeries != null) {
         datasets.add(new ChartData.ChartDataset(
-          pod + " · System", cpuMillicores(systemSeries.buckets(), system.bucketMinutes()), Palette.colorFor(1)));
+          pod + " · System",
+          aggregatePods
+            ? cpuMillicoresFromDeltas(systemSeries.buckets(), system.bucketMinutes())
+            : cpuMillicores(systemSeries.buckets(), system.bucketMinutes()),
+          Palette.colorFor(1)));
       }
     }
     for (String pod : pods) {
       final MetricTimeseriesTopSeries userSeries = userByPod.get(pod);
       if (userSeries != null) {
         datasets.add(new ChartData.ChartDataset(
-          pod + " · User", cpuMillicores(userSeries.buckets(), user.bucketMinutes()), Palette.colorFor(0)));
+          pod + " · User",
+          aggregatePods
+            ? cpuMillicoresFromDeltas(userSeries.buckets(), user.bucketMinutes())
+            : cpuMillicores(userSeries.buckets(), user.bucketMinutes()),
+          Palette.colorFor(0)));
       }
     }
     return new ChartData(labels, timestamps, datasets, first.bucketMinutes());
@@ -1027,6 +1046,15 @@ public class UIQueryTotalController {
       previous = current;
     }
     return values;
+  }
+
+  static List<Long> cpuMillicoresFromDeltas(List<MetricTimeBucket> buckets, long bucketMinutes) {
+    final double bucketMillis = bucketMinutes * 60d * 1_000d;
+    return buckets.stream()
+      .map(bucket -> bucket.count() == 0L
+        ? null
+        : Long.valueOf(Math.round(bucket.total() / bucketMillis)))
+      .toList();
   }
 
   private ChartData derivedChartData(MetricTimeseriesTop data, boolean max) {

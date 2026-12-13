@@ -38,6 +38,7 @@ public class CleanupPartitions {
     cleanup("gauge_m60", m60);
     cleanup("timed_d1", d1);
     cleanup("gauge_d1", d1);
+    cleanup("gauge_app_m60", d1);
     return count;
   }
 

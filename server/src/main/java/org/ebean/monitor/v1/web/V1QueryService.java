@@ -97,6 +97,11 @@ public final class V1QueryService {
     }
   }
 
+  private enum JvmGaugeAggregation {
+    MEMORY,
+    CPU_COUNTER
+  }
+
   private static final int DEFAULT_LIMIT = 50;
   private static final int MAX_LIMIT = 200;
   private static final int DEFAULT_SERIES_LIMIT = 8;
@@ -109,6 +114,7 @@ public final class V1QueryService {
   private static final int MAX_ROWS_GUARD = 1000;
   private static final long DEFAULT_TOP_WINDOW_MINUTES = 60L;
   private static final long DEFAULT_ACTIVE_WINDOW_MINUTES = 60L;
+  private static final String ALL_PODS = "All pods";
 
   // Window thresholds (minutes) for selecting the coarsest timed rollup table
   // that still covers the requested window. Aggregation queries SUM over the
@@ -1219,6 +1225,115 @@ public final class V1QueryService {
       .build();
   }
 
+  /** JVM memory values grouped by pod or summed across pods for long-range charts. */
+  public MetricTimeseriesTop getJvmMemoryTimeseries(String appName, String name, boolean aggregatePods,
+                                                     @Nullable Long sinceMinutes, @Nullable String env,
+                                                     Instant from, Instant to) {
+    return getJvmGaugeTimeseries(appName, name, aggregatePods, JvmGaugeAggregation.MEMORY,
+      sinceMinutes, env, from, to);
+  }
+
+  /** JVM CPU counters grouped by pod or converted to aggregate deltas for long-range charts. */
+  public MetricTimeseriesTop getJvmCpuTimeseries(String appName, String name, boolean aggregatePods,
+                                                 @Nullable Long sinceMinutes, @Nullable String env,
+                                                 Instant from, Instant to) {
+    return getJvmGaugeTimeseries(appName, name, aggregatePods, JvmGaugeAggregation.CPU_COUNTER,
+      sinceMinutes, env, from, to);
+  }
+
+  private MetricTimeseriesTop getJvmGaugeTimeseries(String appName, String name, boolean aggregatePods,
+                                                     JvmGaugeAggregation aggregation,
+                                                     @Nullable Long sinceMinutes, @Nullable String env,
+                                                     Instant from, Instant to) {
+    if (!aggregatePods) {
+      return getPodGaugeTimeseries(appName, name, sinceMinutes, null, env, from, to);
+    }
+
+    final TimeWindow window = from == null
+      ? TimeWindow.of(sinceMinutes, null, DEFAULT_TOP_WINDOW_MINUTES)
+      : TimeWindow.between(from, to);
+    final long minutes = window.minutes();
+    final String table = gaugeTableFor(minutes);
+    final long bucketMinutes = gaugeBucketMinutesFor(minutes, table);
+    final DApp app = findApp(appName);
+    if (app == null) {
+      return emptyTimeseriesTop(appName, minutes, bucketMinutes);
+    }
+    final Integer envId = resolveEnvId(env);
+    if (envFilterMisses(env, envId)) {
+      return emptyTimeseriesTop(app.getName(), minutes, bucketMinutes);
+    }
+    return aggregateJvmHours(app, name, aggregation, window, bucketMinutes, envId);
+  }
+
+  private MetricTimeseriesTop aggregateJvmHours(DApp app, String name, JvmGaugeAggregation aggregation,
+                                               TimeWindow window, long bucketMinutes, @Nullable Integer envId) {
+    final String sql = """
+      with grid as (
+        select to_timestamp(s) as event_time
+        from generate_series(
+          (cast(floor(extract(epoch from cast(:from as timestamptz)) / :step) as bigint) + 1) * :step,
+          cast(ceil(extract(epoch from cast(:to as timestamptz)) / :step) as bigint) * :step,
+          :step
+        ) as s
+      ), data as (
+        select to_timestamp(cast(ceil(extract(epoch from event_time) / :step) as bigint) * :step) as bucket_end,
+               sum(total) as total, sum(minutes) as minutes
+        from ebean_insight.gauge_app_m60
+        where app_id = :appId and env_id = :envId and metric_name = :name
+          and event_time > :from and event_time <= :to
+        group by 1
+      )
+      select least(grid.event_time, cast(:to as timestamptz)) as event_time, data.total, data.minutes
+      from grid
+      left join data on data.bucket_end = grid.event_time
+      where exists (select 1 from data)
+      order by grid.event_time
+      """;
+    final List<MetricTimeBucket> buckets = DB.sqlQuery(sql)
+      .setLabel("aggregateJvmHours")
+      .setParameter("from", window.from())
+      .setParameter("to", window.to())
+      .setParameter("step", bucketMinutes * 60L)
+      .setParameter("appId", app.getId())
+      .setParameter("envId", envId == null ? 0 : envId)
+      .setParameter("name", name)
+      .mapTo((rs, _) -> {
+        final long minutes = rs.getLong("minutes");
+        final long total = minutes == 0 ? 0 : aggregation == JvmGaugeAggregation.MEMORY
+          ? Math.round(rs.getDouble("total") / minutes) : rs.getLong("total");
+        return MetricTimeBucket.builder()
+          .eventTime(toInstant(rs.getTimestamp("event_time")))
+          .count(minutes)
+          .total(total)
+          .max(total)
+          .build();
+      })
+      .findList();
+    if (buckets.isEmpty()) {
+      return emptyTimeseriesTop(app.getName(), window.minutes(), bucketMinutes);
+    }
+    return jvmAggregateTimeseries(app.getName(), window.minutes(), bucketMinutes, buckets);
+  }
+
+  private static MetricTimeseriesTop jvmAggregateTimeseries(String app, long windowMinutes,
+                                                             long bucketMinutes,
+                                                             List<MetricTimeBucket> buckets) {
+    final MetricTimeseriesTopSeries series = MetricTimeseriesTopSeries.builder()
+      .group(ALL_PODS)
+      .other(false)
+      .hashCount(1L)
+      .totalMicros(buckets.stream().mapToLong(MetricTimeBucket::total).sum())
+      .buckets(buckets)
+      .build();
+    return MetricTimeseriesTop.builder()
+      .app(app)
+      .windowMinutes(windowMinutes)
+      .bucketMinutes(bucketMinutes)
+      .series(List.of(series))
+      .build();
+  }
+
   /**
    * The most recently reported gauge value for each pod at or before {@code to}.
    *
@@ -1391,8 +1506,8 @@ public final class V1QueryService {
       .build();
   }
 
-  /** Per-bucket GC gauge deltas grouped by pod and normalized GC type. */
-  public MetricTimeseriesTop getPodGcGaugeTimeseries(String appName, String name,
+  /** Per-bucket GC deltas grouped by pod and type, or by type alone when pods are aggregated. */
+  public MetricTimeseriesTop getJvmGcGaugeTimeseries(String appName, String name, boolean aggregatePods,
                                                      @Nullable Long sinceMinutes, @Nullable Long sinceHours,
                                                      @Nullable String env, Instant from, Instant to) {
     final TimeWindow window = from == null
@@ -1410,8 +1525,9 @@ public final class V1QueryService {
     }
 
     final String envPredicate = envId == null ? "" : "and g.env_id = :envId";
+    final String podExpression = aggregatePods ? "'" + ALL_PODS + "'" : "p.name";
     final SqlQuery groupQuery = DB.sqlQuery("""
-        select distinct p.name as pod, coalesce(m.tags ->> 'gc', 'total') as gc_type
+        select distinct %s as pod, coalesce(m.tags ->> 'gc', 'total') as gc_type
         from %s g
         join ebean_insight.app_metric m on m.id = g.metric_id
         join ebean_insight.app_pod p on p.id = g.pod_id
@@ -1421,8 +1537,8 @@ public final class V1QueryService {
           and m.name = :name
           %s
         order by pod, gc_type
-        """.formatted(table, envPredicate))
-      .setLabel("getPodGcGaugeTimeseriesGroups")
+        """.formatted(podExpression, table, envPredicate))
+      .setLabel("jvmGcGaugeTimeseriesGroups")
       .setParameter("from", window.from())
       .setParameter("to", window.to())
       .setParameter("appId", app.getId())
@@ -1445,16 +1561,16 @@ public final class V1QueryService {
         select to_timestamp(s) as event_time
         from generate_series(
           (cast(floor(extract(epoch from cast(:from as timestamptz)) / :step) as bigint) + 1) * :step,
-          (cast(floor(extract(epoch from cast(:to as timestamptz)) / :step) as bigint)) * :step,
+          cast(ceil(extract(epoch from cast(:to as timestamptz)) / :step) as bigint) * :step,
           :step
         ) as s
       ),
       groups (pod, gc_type) as (values %s),
       data as (
         select to_timestamp(
-                 cast(floor(extract(epoch from g.event_time) / :step) as bigint) * :step
+                 cast(ceil(extract(epoch from g.event_time) / :step) as bigint) * :step
                ) as event_time,
-               p.name as pod,
+               %s as pod,
                coalesce(m.tags ->> 'gc', 'total') as gc_type,
                sum(g.total)::numeric as total,
                sum(g.count) as sample_count
@@ -1468,15 +1584,16 @@ public final class V1QueryService {
           %s
         group by 1, 2, 3
       )
-      select grid.event_time, groups.pod, groups.gc_type, data.total, data.sample_count
+      select least(grid.event_time, cast(:to as timestamptz)) as event_time,
+             groups.pod, groups.gc_type, data.total, data.sample_count
       from grid cross join groups
       left join data on data.event_time = grid.event_time
         and data.pod = groups.pod and data.gc_type = groups.gc_type
       order by grid.event_time, groups.pod,
         case groups.gc_type when 'young' then 0 when 'concurrent' then 1 when 'full' then 2 else 3 end
-      """.formatted(groupValues, table, envPredicate);
+      """.formatted(groupValues, podExpression, table, envPredicate);
     final SqlQuery query = DB.sqlQuery(sql)
-      .setLabel("getPodGcGaugeTimeseries")
+      .setLabel("jvmGcGaugeTimeseries")
       .setParameter("from", window.from())
       .setParameter("to", window.to())
       .setParameter("step", bucketMinutes * 60L)
@@ -2842,6 +2959,9 @@ public final class V1QueryService {
     }
     if ("ebean_insight.gauge_m10".equals(table)) {
       return topBucketMinutesFor(windowMinutes, "ebean_insight.timed_m10");
+    }
+    if ("ebean_insight.gauge_m60".equals(table)) {
+      return topBucketMinutesFor(windowMinutes, "ebean_insight.timed_m60");
     }
     return bucketMinutesFor(table.replace("gauge_", "timed_"));
   }

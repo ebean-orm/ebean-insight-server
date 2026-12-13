@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<migration xmlns="http://ebean-orm.github.io/xml/ns/dbmigration">
+    <changeSet type="apply">
+        <createTable name="ebean_insight.gauge_app_m60" partitionMode="DAY" partitionColumn="event_time" pkName="pk_gauge_app_m60">
+            <column name="event_time" type="timestamp" notnull="true"/>
+            <column name="app_id" type="integer" notnull="true"/>
+            <column name="env_id" type="integer" notnull="true"/>
+            <column name="metric_name" type="varchar" notnull="true"/>
+            <column name="total" type="decimal(28,6)" notnull="true"/>
+            <column name="minutes" type="integer" notnull="true"/>
+            <uniqueConstraint name="uq_gauge_app_m60_app_id_env_id_metric_name_event_time" columnNames="app_id,env_id,metric_name,event_time" oneToOne="false" nullableColumns=""/>
+        </createTable>
+    </changeSet>
+</migration>

@@ -41,7 +41,10 @@ public abstract class RollupMBase {
   private void performRollup() {
     rollupTimed();
     rollupGauges();
+    rollupJvm();
   }
+
+  void rollupJvm() {}
 
   abstract String label();
 

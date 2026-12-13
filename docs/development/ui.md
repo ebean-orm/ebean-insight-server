@@ -38,8 +38,13 @@ the mean/max/count statistics; response charts show counts only. Applications
 without an optional dashboard flag do not get its chart section.
 
 The JVM section shows memory and CPU alongside stacked GC time (milliseconds)
-and collection-count charts, grouped by pod and GC type (`Young`, `Concurrent`,
-and `Full` when those tagged series are reported).
+and collection-count charts. Through 7 days the charts show individual pods;
+longer windows show application totals, with GC still separated by type.
+Migration 1.6 starts collecting `gauge_app_m60` at each completed hourly rollup.
+It sums memory across reporting pods at each minute before averaging, and
+sums CPU counter differences between consecutive minutes for the same pod.
+Hours before collection began remain gaps; older per-pod hourly gauges cannot
+reconstruct these totals reliably. Existing GC history needs no backfill.
 GraalVM Native Image applications using G1 must include the build option
 `--enable-monitoring=jvmstat` for Avaje Metrics to collect GC count and pause
 time.

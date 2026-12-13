@@ -116,8 +116,8 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'legend-series-toggle jvm-series-toggle';
-      button.title = pod + ' (Command-click to show only this pod)';
-      button.setAttribute('aria-label', 'Toggle ' + pod + '; Command-click to show only this pod');
+      button.title = pod + ' (Command-click to show only this group)';
+      button.setAttribute('aria-label', 'Toggle ' + pod + '; Command-click to show only this group');
       button.dataset.pod = pod;
       if (showSwatches !== false) {
         const swatch = document.createElement('span');
@@ -289,8 +289,8 @@
         button.type = 'button';
         button.className = 'legend-series-toggle jvm-gc-type-toggle';
         button.dataset.gcType = type;
-        button.title = 'Toggle ' + type + ' GC across pods';
-        button.setAttribute('aria-label', 'Toggle ' + type + ' GC across pods');
+        button.title = 'Toggle ' + type + ' GC across groups';
+        button.setAttribute('aria-label', 'Toggle ' + type + ' GC across groups');
       } else {
         button.className = 'legend-series-toggle jvm-gc-type-key';
       }
@@ -312,9 +312,9 @@
       if (button.disabled) {
         button.title = type + ' GC has no samples in this range';
       } else {
-        button.title = 'Toggle ' + type + ' GC across pods; Command-click to show only this type';
+        button.title = 'Toggle ' + type + ' GC across groups; Command-click to show only this type';
         button.setAttribute('aria-label',
-          'Toggle ' + type + ' GC across pods; Command-click to show only this type');
+          'Toggle ' + type + ' GC across groups; Command-click to show only this type');
       }
       const update = function () {
         button.setAttribute('aria-pressed', String(matching().some(function (entry) {

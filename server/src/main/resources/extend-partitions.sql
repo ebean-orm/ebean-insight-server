@@ -9,3 +9,4 @@ select partition('day', 'timed_m60', 4);
 select partition('day', 'gauge_m60', 4);
 select partition('day', 'timed_d1', 4);
 select partition('day', 'gauge_d1', 4);
+select partition('day', 'gauge_app_m60', 4);

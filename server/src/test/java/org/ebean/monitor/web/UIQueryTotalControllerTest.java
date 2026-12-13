@@ -79,6 +79,16 @@ class UIQueryTotalControllerTest {
   }
 
   @Test
+  void cpuMillicoresFromDeltas_convertAggregateCpuTimeToCores() {
+    var buckets = List.of(
+      bucket(2, 7_200_000_000L),
+      bucket(0, 0L));
+
+    assertThat(UIQueryTotalController.cpuMillicoresFromDeltas(buckets, 120L))
+      .containsExactly(1_000L, null);
+  }
+
+  @Test
   void poolSizeValues_normalizedToPerMinuteRate() {
     var buckets = List.of(
       bucket(1, 240L),

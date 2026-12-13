@@ -384,7 +384,7 @@ class TopTimeseriesQueryTest {
   void podGaugeTimeseriesUsesM60Rollups() {
     final String app = APP + "-pod-gauge-" + System.nanoTime();
     final Instant sourceMinute = Instant.now().minus(2, ChronoUnit.DAYS)
-      .truncatedTo(ChronoUnit.HOURS)
+      .truncatedTo(ChronoUnit.DAYS)
       .plus(11, ChronoUnit.MINUTES);
     final Instant m10End = sourceMinute.truncatedTo(ChronoUnit.HOURS)
       .plus(20, ChronoUnit.MINUTES);
@@ -431,14 +431,63 @@ class TopTimeseriesQueryTest {
     assertThat(bucketTotal(gauges.series().get(0), bucketTime)).isEqualTo(110L);
     assertThat(bucketTotal(gauges.series().get(1), bucketTime)).isEqualTo(200L);
 
-    final MetricTimeseriesTop gc = queryService.getPodGcGaugeTimeseries(
-      app, "pod.gc", null, null, ENV, from, m60End);
+    final MetricTimeseriesTop gc = queryService.getJvmGcGaugeTimeseries(
+      app, "pod.gc", false, null, null, ENV, from, m60End);
     assertThat(gc.series()).extracting(MetricTimeseriesTopSeries::group)
       .containsExactly("pod-a · Total", "pod-b · Total");
     assertThat(bucketTotal(gc.series().get(0), bucketTime)).isEqualTo(12L);
     assertThat(bucketTotal(gc.series().get(1), bucketTime)).isEqualTo(7L);
     assertThat(bucketCount(gc, "pod-a · Total", bucketTime)).isEqualTo(2L);
     assertThat(bucketCount(gc, "pod-b · Total", bucketTime)).isEqualTo(2L);
+
+    final Instant longFrom = sourceMinute.truncatedTo(ChronoUnit.DAYS);
+    final Instant longBucketTime = longFrom.plus(12, ChronoUnit.HOURS);
+    final MetricTimeseriesTop aggregateGc = queryService.getJvmGcGaugeTimeseries(
+      app, "pod.gc", true, null, null, ENV, longFrom, longFrom.plus(90, ChronoUnit.DAYS));
+    assertThat(aggregateGc.series()).extracting(MetricTimeseriesTopSeries::group)
+      .containsExactly("All pods · Total");
+    assertThat(bucketTotal(aggregateGc.series().getFirst(), longBucketTime)).isEqualTo(19L);
+    assertThat(bucketCount(aggregateGc, "All pods · Total", longBucketTime)).isEqualTo(4L);
+  }
+
+  @Test
+  @Order(9)
+  void jvmHoursHandlePodReplacementAndShortLivedCounters() {
+    final String app = APP + "-jvm-hours-" + System.nanoTime();
+    final String heap = "jvm.memory.heap.used";
+    final String user = "jvm.cgroup.cpu.userMicros";
+    final Instant from = Instant.now().minus(3, ChronoUnit.DAYS).truncatedTo(ChronoUnit.DAYS);
+    final Instant to = from.plus(90, ChronoUnit.DAYS);
+    final Instant bucketTime = from.plus(12, ChronoUnit.HOURS);
+    final String samples = """
+      {"name":"jvm.memory.heap.used","value":500},
+      {"name":"jvm.cgroup.cpu.userMicros","value":%d}
+      """;
+    seedGaugeMinute(app, ENV, from.plusSeconds(60), "old", samples.formatted(10));
+    seedGaugeMinute(app, ENV, from.plusSeconds(120), "old", samples.formatted(30));
+    seedGaugeMinute(app, ENV, from.plusSeconds(31 * 60), "new", samples.formatted(100));
+    seedGaugeMinute(app, ENV, from.plusSeconds(32 * 60), "new", samples.formatted(140));
+    seedGaugeMinute(app, ENV, bucketTime.minusSeconds(60), "new", samples.formatted(1000));
+    seedGaugeMinute(app, ENV, bucketTime, "new", samples.formatted(1020));
+    awaitGaugeEntries(app, 12);
+    for (int minute : new int[]{1, 2, 31, 32}) {
+      new Rollup(database, from.plusSeconds(minute * 60L)).rollup();
+    }
+    new RollupM60(from.plusSeconds(3600)).run();
+    new Rollup(database, bucketTime.minusSeconds(60)).rollup();
+    new Rollup(database, bucketTime).rollup();
+    final MetricTimeseriesTop memory = queryService.getJvmMemoryTimeseries(
+      app, heap, true, null, ENV, from, to);
+    assertThat(memory.series()).extracting(MetricTimeseriesTopSeries::group).containsExactly("All pods");
+    assertThat(bucketTotal(memory.series().getFirst(), bucketTime)).isEqualTo(500L);
+    assertThat(bucketCount(memory, "All pods", bucketTime)).isEqualTo(6L);
+    final MetricTimeseriesTop cpu = queryService.getJvmCpuTimeseries(
+      app, user, true, null, null, from, to);
+    assertThat(bucketTotal(cpu.series().getFirst(), bucketTime)).isEqualTo(80L);
+    assertThat(bucketCount(cpu, "All pods", bucketTime)).isEqualTo(3L);
+    assertThat(bucketCount(cpu, "All pods", bucketTime.plus(12, ChronoUnit.HOURS))).isZero();
+    assertThat(queryService.getJvmMemoryTimeseries(app, heap, true, null, ENV, bucketTime, to).series()).isEmpty();
+    assertThat(queryService.getJvmCpuTimeseries(app, user, true, null, ENV, bucketTime, to).series()).isEmpty();
   }
 
   private static long bucketCount(MetricTimeseriesTop data, String group, Instant bucketTime) {

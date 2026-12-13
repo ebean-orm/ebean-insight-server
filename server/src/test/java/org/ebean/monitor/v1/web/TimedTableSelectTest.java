@@ -114,4 +114,15 @@ class TimedTableSelectTest {
   void gaugesUpTo120Days_useM60() {
     assertThat(V1QueryService.gaugeTableFor(90 * DAY)).isEqualTo("ebean_insight.gauge_m60");
   }
+
+  @Test
+  void gaugeBuckets_scaleLongRangesFromHourlyRollup() {
+    final String gaugeM60 = "ebean_insight.gauge_m60";
+    assertThat(V1QueryService.gaugeBucketMinutesFor(7 * DAY, gaugeM60)).isEqualTo(60L);
+    assertThat(V1QueryService.gaugeBucketMinutesFor(14 * DAY, gaugeM60)).isEqualTo(120L);
+    assertThat(V1QueryService.gaugeBucketMinutesFor(21 * DAY, gaugeM60)).isEqualTo(180L);
+    assertThat(V1QueryService.gaugeBucketMinutesFor(30 * DAY, gaugeM60)).isEqualTo(240L);
+    assertThat(V1QueryService.gaugeBucketMinutesFor(60 * DAY, gaugeM60)).isEqualTo(480L);
+    assertThat(V1QueryService.gaugeBucketMinutesFor(90 * DAY, gaugeM60)).isEqualTo(720L);
+  }
 }
