@@ -71,14 +71,16 @@ class UIQueryTotalControllerTest {
   }
 
   @Test
-  void millisPerMinuteUsesOnlyTheSelectedPartOfEachBucket() {
-    final Instant from = Instant.EPOCH.plusSeconds(3600);
+  void millisPerMinuteUsesWholeSourceIntervalsIncludedInEachBucket() {
+    final Instant from = Instant.EPOCH.plusSeconds(119 * 60);
     assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(7200), 1, 60_000L),
-      120, from)).isEqualTo(1);
+      120, 60, from)).isEqualTo(1);
     assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(14400), 1, 120_000L),
-      120, from)).isEqualTo(1);
-    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(16200), 1, 30_000L),
-      120, from)).isEqualTo(1);
+      120, 60, from)).isEqualTo(1);
+    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(19800), 1, 60_000L),
+      120, 60, from)).isEqualTo(1);
+    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(16200), 0, 0L),
+      120, 60, from)).isZero();
   }
 
   @Test

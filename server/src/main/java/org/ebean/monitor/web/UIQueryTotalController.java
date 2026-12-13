@@ -467,6 +467,7 @@ public class UIQueryTotalController {
 
     int colorIndex = 0;
     final Instant queryStart = chartWindowStart(data, firstBuckets, from);
+    final long sourceMinutes = V1QueryService.topTimeseriesSourceMinutes(data.windowMinutes());
     for (MetricTimeseriesTopSeries s : series) {
       final String color = s.other() ? Palette.OTHER_COLOR : Palette.colorFor(colorIndex++);
 
@@ -475,7 +476,7 @@ public class UIQueryTotalController {
       final List<MetricTimeBucket> buckets = s.buckets();
       for (int i = 0; i < bucketCount; i++) {
         final MetricTimeBucket bucket = buckets.get(i);
-        final long ms = millisPerMinute(bucket, data.bucketMinutes(), queryStart);
+        final long ms = millisPerMinute(bucket, data.bucketMinutes(), sourceMinutes, queryStart);
         valuesMs.add(ms);
         execCount += bucket.count();
       }
@@ -839,12 +840,15 @@ public class UIQueryTotalController {
     return buckets.isEmpty() ? Instant.MIN : buckets.getLast().eventTime().minus(Duration.ofMinutes(data.windowMinutes()));
   }
 
-  static long millisPerMinute(MetricTimeBucket bucket, long bucketMinutes, Instant windowStart) {
+  static long millisPerMinute(MetricTimeBucket bucket, long bucketMinutes, long sourceMinutes, Instant windowStart) {
     final Instant end = bucket.eventTime();
-    final long step = bucketMinutes * 60L;
-    final Instant start = Instant.ofEpochSecond(Math.floorDiv(end.minusNanos(1).getEpochSecond(), step) * step);
-    final long nanos = Duration.between(start.isBefore(windowStart) ? windowStart : start, end).toNanos();
-    return (long) (bucket.total() * 60_000_000d / nanos);
+    final long displayStep = bucketMinutes * 60;
+    final long sourceStep = sourceMinutes * 60;
+    final long displayStart = Math.floorDiv(end.minusNanos(1).getEpochSecond(), displayStep) * displayStep;
+    // Count source interval ends in (start, end], just as the rollup query does.
+    final long start = Math.max(displayStart, windowStart.getEpochSecond());
+    final long intervals = Math.floorDiv(end.getEpochSecond(), sourceStep) - Math.floorDiv(start, sourceStep);
+    return intervals == 0 ? 0 : bucket.total() / (intervals * sourceMinutes * 1000);
   }
 
   private ChartData timerChartData(MetricTimeseriesTop data, String mode, boolean httpStatusColors,
@@ -854,6 +858,7 @@ public class UIQueryTotalController {
     }
     final List<MetricTimeBucket> firstBuckets = data.series().get(0).buckets();
     final Instant windowStart = chartWindowStart(data, firstBuckets, from);
+    final long sourceMinutes = V1QueryService.topTimeseriesSourceMinutes(data.windowMinutes());
     final List<String> labels = firstBuckets.stream()
       .map(bucket -> BUCKET_LABEL_FORMAT.format(bucket.eventTime()))
       .toList();
@@ -868,7 +873,7 @@ public class UIQueryTotalController {
           case "mean" -> bucket.count() == 0L ? null : (bucket.total() / bucket.count()) / 1000L;
           case "max" -> bucket.count() == 0L ? null : bucket.max() / 1000L;
           case "count" -> bucket.count();
-          default -> millisPerMinute(bucket, data.bucketMinutes(), windowStart);
+          default -> millisPerMinute(bucket, data.bucketMinutes(), sourceMinutes, windowStart);
         };
       }).toList();
       final String color = httpStatusColors

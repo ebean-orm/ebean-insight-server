@@ -2944,6 +2944,11 @@ public final class V1QueryService {
     return "ebean_insight.timed_d1";
   }
 
+  /** Duration represented by one source row in a grouped timer chart. */
+  public static long topTimeseriesSourceMinutes(long windowMinutes) {
+    return bucketMinutesFor(topTimeseriesTableFor(windowMinutes));
+  }
+
   /** Gauge rollup table covering the window (parallels {@link #timedTableFor(long)}). */
   static String gaugeTableFor(long windowMinutes) {
     if (windowMinutes <= TS_MAX_BUCKETS) {
