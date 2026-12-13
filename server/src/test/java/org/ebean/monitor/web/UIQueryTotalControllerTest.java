@@ -91,11 +91,13 @@ class UIQueryTotalControllerTest {
   @Test
   void poolSizeValues_normalizedToPerMinuteRate() {
     var buckets = List.of(
-      bucket(1, 240L),
-      bucket(1, 1000L));
+      bucket(120, 1200L),
+      bucket(60, 600L),
+      bucket(60, 0L),
+      bucket(0, 0L));
 
-    assertThat(UIQueryTotalController.poolSizeValues(buckets, 10L))
-      .containsExactly(24L, 100L);
+    assertThat(UIQueryTotalController.poolSizeValues(buckets))
+      .containsExactly(10L, 10L, 0L, null);
   }
 
   @Test

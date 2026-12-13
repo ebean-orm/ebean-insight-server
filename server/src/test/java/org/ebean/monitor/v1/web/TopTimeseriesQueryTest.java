@@ -25,6 +25,7 @@ import org.junit.jupiter.api.TestMethodOrder;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -488,6 +489,61 @@ class TopTimeseriesQueryTest {
     assertThat(bucketCount(cpu, "All pods", bucketTime.plus(12, ChronoUnit.HOURS))).isZero();
     assertThat(queryService.getJvmMemoryTimeseries(app, heap, true, null, ENV, bucketTime, to).series()).isEmpty();
     assertThat(queryService.getJvmCpuTimeseries(app, user, true, null, ENV, bucketTime, to).series()).isEmpty();
+  }
+
+  @Test
+  void widerChartBucketsIncludeRollupsAtTheirRightEdge() {
+    final String app = APP + "-pool-buckets";
+    final Instant from = eventMinute.minus(40, ChronoUnit.DAYS).truncatedTo(ChronoUnit.DAYS);
+    final Instant to = from.plus(14, ChronoUnit.DAYS).plus(90, ChronoUnit.MINUTES);
+    final int[] hours = {0, 1, 2, 3, 14 * 24 + 1};
+    for (int hour : hours) {
+      final Instant time = from.plus(hour, ChronoUnit.HOURS);
+      seedGaugeMinute(app, ENV, time, "pod-a", """
+        {"name":"datasource.pool.size","tags":"type:active","value":%d}
+        """.formatted(hour == 1 ? 40 : 10));
+      seedMinute(app, ENV, time, """
+        {"name":"datasource.pool.wait","tags":"type:active,label:pool","count":1,"total":30,"mean":30,"max":30}
+        """);
+    }
+    seedGaugeMinute(app, ENV, from.plus(1, ChronoUnit.HOURS), "pod-b", """
+      {"name":"datasource.pool.size","tags":"type:active","value":5}
+      """);
+    awaitGaugeEntries(app, hours.length + 1);
+    awaitTimedEntries(app, "datasource.pool.wait", hours.length);
+    for (int hour : hours) {
+      new Rollup(database, from.plus(hour, ChronoUnit.HOURS)).rollup();
+    }
+
+    final var sizes = queryService.getGaugeTimeseries(app, "datasource.pool.size", "type", null, null, ENV, from, to);
+    final var size = sizes.series().getFirst();
+    final var wait = queryService.getDatasourcePoolTimingTimeseries(app, null, null, ENV, from, to)
+      .series().stream().filter(s -> "Wait · active".equals(s.group())).findFirst().orElseThrow();
+    final Instant firstEnd = from.plus(2, ChronoUnit.HOURS);
+    final Instant secondEnd = from.plus(4, ChronoUnit.HOURS);
+    assertThat(bucketTotal(size, firstEnd)).isEqualTo(55);
+    assertThat(bucketTotal(wait, firstEnd)).isEqualTo(60);
+    assertThat(bucketTotal(size, secondEnd)).isEqualTo(10);
+    assertThat(bucketTotal(wait, secondEnd)).isEqualTo(30);
+    assertThat(bucketTotal(size, to)).isEqualTo(10);
+    assertThat(bucketTotal(wait, to)).isEqualTo(30);
+    assertThat(bucketCount(sizes, "active", firstEnd)).isEqualTo(120);
+    assertThat(bucketCount(sizes, "active", to)).isEqualTo(60);
+
+    final var pod = queryService.getGaugeTimeseries(app, "datasource.pool.size", "pod", null, null, ENV, from, to)
+      .series().getFirst();
+    assertThat(bucketTotal(pod, firstEnd)).isEqualTo(40);
+    assertThat(bucketTotal(pod, to)).isEqualTo(10);
+    final var grouped = queryService.getTopAppMetricsTimeseries(app, "datasource.pool.wait", null, null,
+      "total", 5, null, ENV, from, to);
+    final var hashes = queryService.getLabelHashTimeseries(app, "pool", "datasource.pool.wait", 5, ENV, from, to);
+    for (var chart : List.of(grouped, hashes)) {
+      final var series = chart.series().getFirst();
+      assertThat(bucketTotal(series, firstEnd)).isEqualTo(60);
+      assertThat(bucketTotal(series, secondEnd)).isEqualTo(30);
+      assertThat(series.buckets().getLast().eventTime()).isEqualTo(to);
+      assertThat(bucketTotal(series, to)).isEqualTo(30);
+    }
   }
 
   private static long bucketCount(MetricTimeseriesTop data, String group, Instant bucketTime) {

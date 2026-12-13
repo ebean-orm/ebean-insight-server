@@ -756,15 +756,15 @@ public class UIQueryTotalController {
       .sorted(Comparator.comparingLong(MetricTimeseriesTopSeries::totalMicros))
       .toList()) {
       datasets.add(new ChartData.ChartDataset(series.group(),
-        poolSizeValues(series.buckets(), data.bucketMinutes()),
+        poolSizeValues(series.buckets()),
         poolSizeColor(colorIndex++)));
     }
     return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
   }
 
-  static List<Long> poolSizeValues(List<MetricTimeBucket> buckets, long bucketMinutes) {
+  static List<Long> poolSizeValues(List<MetricTimeBucket> buckets) {
     return buckets.stream()
-      .map(bucket -> bucket.total() / bucketMinutes)
+      .map(bucket -> bucket.count() == 0 ? null : bucket.total() / bucket.count())
       .toList();
   }
 

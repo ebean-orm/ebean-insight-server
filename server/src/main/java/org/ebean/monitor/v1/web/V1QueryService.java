@@ -641,7 +641,7 @@ public final class V1QueryService {
     }
 
     final List<TopGroup> hashGroups = topAppMetrics(appName, "hash", name, label, null, null,
-      "total", minutes, null, seriesLimit, null, env);
+      "total", window, seriesLimit, null, env);
     if (hashGroups.isEmpty()) {
       return emptyTimeseriesTop(app.getName(), minutes, bucketMinutes);
     }
@@ -1140,7 +1140,7 @@ public final class V1QueryService {
     }
 
     final List<TopGroup> groups = topAppMetrics(appName, by, name, null, null, null,
-      "value", window.minutes(), null, 10, null, env);
+      "value", window, 10, null, env);
     if (groups.isEmpty()) {
       return emptyTimeseriesTop(app.getName(), window.minutes(), bucketMinutes);
     }
@@ -1152,16 +1152,17 @@ public final class V1QueryService {
         select to_timestamp(s) as event_time
         from generate_series(
           (cast(floor(extract(epoch from cast(:from as timestamptz)) / :step) as bigint) + 1) * :step,
-          (cast(floor(extract(epoch from cast(:to as timestamptz)) / :step) as bigint)) * :step,
+          cast(ceil(extract(epoch from cast(:to as timestamptz)) / :step) as bigint) * :step,
           :step
         ) as s
       ),
       groups (grp) as (values %s),
       data as (
         select to_timestamp(
-                 cast(floor(extract(epoch from t.event_time) / :step) as bigint) * :step
+                 cast(ceil(extract(epoch from t.event_time) / :step) as bigint) * :step
                ) as event_time,
                m.tags ->> :by as grp,
+               count(distinct t.event_time) * :sourceMinutes as covered_minutes,
                sum(t.total)::bigint as total,
                max(t.max)::bigint as max
         from %s t
@@ -1174,7 +1175,8 @@ public final class V1QueryService {
           %s
         group by 1, 2
       )
-      select grid.event_time as event_time, groups.grp as grp,
+      select least(grid.event_time, cast(:to as timestamptz)) as event_time, groups.grp as grp,
+             coalesce(data.covered_minutes, 0) as covered_minutes,
              coalesce(data.total, 0) as total,
              coalesce(data.max, 0) as max
       from grid cross join groups
@@ -1183,6 +1185,7 @@ public final class V1QueryService {
       """.formatted(values, table, envId == null ? "" : "and t.env_id = :envId");
     final SqlQuery query = DB.sqlQuery(sql)
       .setLabel("getGaugeTimeseries")
+      .setParameter("sourceMinutes", bucketMinutesFor(table.replace("gauge_", "timed_")))
       .setParameter("from", window.from())
       .setParameter("to", window.to())
       .setParameter("step", bucketMinutes * 60L)
@@ -1202,7 +1205,7 @@ public final class V1QueryService {
     query.mapTo((rs, _) -> {
       buckets.get(rs.getString("grp")).add(MetricTimeBucket.builder()
         .eventTime(toInstant(rs.getTimestamp("event_time")))
-        .count(1L)
+        .count(rs.getLong("covered_minutes"))
         .total(rs.getLong("total"))
         .max(rs.getLong("max"))
         .build());
@@ -1431,14 +1434,14 @@ public final class V1QueryService {
         select to_timestamp(s) as event_time
         from generate_series(
           (cast(floor(extract(epoch from cast(:from as timestamptz)) / :step) as bigint) + 1) * :step,
-          (cast(floor(extract(epoch from cast(:to as timestamptz)) / :step) as bigint)) * :step,
+          cast(ceil(extract(epoch from cast(:to as timestamptz)) / :step) as bigint) * :step,
           :step
         ) as s
       ),
       groups (grp) as (values %s),
       data as (
         select to_timestamp(
-                 cast(floor(extract(epoch from g.event_time) / :step) as bigint) * :step
+                 cast(ceil(extract(epoch from g.event_time) / :step) as bigint) * :step
                ) as event_time,
                p.name as grp,
                max(g.max)::numeric as total
@@ -1452,7 +1455,7 @@ public final class V1QueryService {
           %s
         group by 1, 2
       )
-      select grid.event_time, groups.grp, data.total
+      select least(grid.event_time, cast(:to as timestamptz)) as event_time, groups.grp, data.total
       from grid cross join groups
       left join data on data.event_time = grid.event_time and data.grp = groups.grp
       order by grid.event_time, groups.grp
@@ -1718,7 +1721,7 @@ public final class V1QueryService {
         select to_timestamp(s) as event_time
         from generate_series(
           (cast(floor(extract(epoch from cast(:from as timestamptz)) / :step) as bigint) + 1) * :step,
-          (cast(floor(extract(epoch from cast(:to as timestamptz)) / :step) as bigint)) * :step,
+          cast(ceil(extract(epoch from cast(:to as timestamptz)) / :step) as bigint) * :step,
           :step
         ) as s
       ),
@@ -1728,7 +1731,7 @@ public final class V1QueryService {
       ),
       data as (
         select to_timestamp(
-                 cast(floor(extract(epoch from t.event_time) / :step) as bigint) * :step
+                 cast(ceil(extract(epoch from t.event_time) / :step) as bigint) * :step
                ) as event_time,
                m.name as metric_name,
                m.tags ->> 'type' as grp,
@@ -1742,7 +1745,8 @@ public final class V1QueryService {
           %s
         group by 1, 2, 3
       )
-      select grid.event_time, metric_names.metric_name, metric_names.metric_label,
+      select least(grid.event_time, cast(:to as timestamptz)) as event_time,
+             metric_names.metric_name, metric_names.metric_label,
              groups.grp, coalesce(data.total, 0) as total
       from grid
       cross join metric_names
@@ -1875,11 +1879,8 @@ public final class V1QueryService {
 
   /**
    * As above, but with an explicit {@code bucketMinutes} step decoupled from the
-   * source table's native row granularity — rows are truncated (floor-divided)
-   * to the requested step and summed, so a coarser step (e.g. 5-minute bars
-   * sourced from the 1-minute {@code timed_m1} table) correctly aggregates
-   * multiple underlying rows into one bucket rather than only matching rows
-   * that happen to land exactly on a step boundary.
+   * source table's native row granularity. Rollup timestamps mark interval
+   * ends, so each display bucket sums rows in {@code (start, end]}.
    */
   private Map<String, List<MetricTimeBucket>> denseBucketsByGroup(DApp app, String table, long bucketMinutes,
                                                                   TimeWindow window,
@@ -1896,7 +1897,7 @@ public final class V1QueryService {
         select to_timestamp(s) as event_time
         from generate_series(
                (cast(floor(extract(epoch from cast(:from as timestamptz)) / :step) as bigint) + 1) * :step,
-               (cast(floor(extract(epoch from cast(:to as timestamptz)) / :step) as bigint)) * :step,
+               cast(ceil(extract(epoch from cast(:to as timestamptz)) / :step) as bigint) * :step,
                :step
              ) as s
       ),
@@ -1905,7 +1906,7 @@ public final class V1QueryService {
       ),
       data as (
         select
-          to_timestamp((cast(floor(extract(epoch from t.event_time) / :step) as bigint)) * :step) as event_time,
+          to_timestamp(cast(ceil(extract(epoch from t.event_time) / :step) as bigint) * :step) as event_time,
           case when %s in (%s) then %s else '%s' end as grp,
           sum(t.count) as cnt,
           sum(t.total) as tot,
@@ -1926,7 +1927,7 @@ public final class V1QueryService {
         group by 1, grp
       )
       select
-        grid.event_time       as event_time,
+        least(grid.event_time, cast(:to as timestamptz)) as event_time,
         groups.grp            as grp,
         coalesce(data.cnt, 0) as count,
         coalesce(data.tot, 0) as total,
@@ -1976,7 +1977,7 @@ public final class V1QueryService {
         select to_timestamp(s) as event_time
         from generate_series(
                (cast(floor(extract(epoch from cast(:from as timestamptz)) / :step) as bigint) + 1) * :step,
-               (cast(floor(extract(epoch from now()) / :step) as bigint)) * :step,
+               cast(ceil(extract(epoch from cast(:to as timestamptz)) / :step) as bigint) * :step,
                :step
              ) as s
       ),
@@ -1985,7 +1986,7 @@ public final class V1QueryService {
       ),
       data as (
         select
-          to_timestamp((cast(floor(extract(epoch from t.event_time) / :step) as bigint)) * :step) as event_time,
+          to_timestamp(cast(ceil(extract(epoch from t.event_time) / :step) as bigint) * :step) as event_time,
           case when m.key in (%s) then m.key else '%s' end as grp,
           sum(t.count) as cnt,
           sum(t.total) as tot,
@@ -1993,6 +1994,7 @@ public final class V1QueryService {
         from %s t
         join ebean_insight.app_metric m on m.id = t.metric_id
         where t.event_time > :from
+          and t.event_time <= :to
           and t.app_id = :appId
           and m.tags ->> 'label' = :label
           and m.name = :name
@@ -2002,7 +2004,7 @@ public final class V1QueryService {
         group by 1, grp
       )
       select
-        grid.event_time       as event_time,
+        least(grid.event_time, cast(:to as timestamptz)) as event_time,
         groups.grp            as grp,
         coalesce(data.cnt, 0) as count,
         coalesce(data.tot, 0) as total,
@@ -2016,6 +2018,7 @@ public final class V1QueryService {
     final SqlQuery query = DB.sqlQuery(sql)
       .setLabel("denseBucketsByHash")
       .setParameter("from", window.from())
+      .setParameter("to", window.to())
       .setParameter("step", stepSeconds)
       .setParameter("appId", app.getId())
       .setParameter("label", label)
