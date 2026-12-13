@@ -60,12 +60,25 @@ class UIQueryTotalControllerTest {
     var buckets = List.of(
       bucket(1, 10_000_000L),
       bucket(1, 70_000_000L),
+      bucket(1, 70_000_000L),
+      bucket(1, 5_000_000L),
       bucket(0, 0L),
       bucket(1, 20_000_000L),
       bucket(1, 80_000_000L));
 
     assertThat(UIQueryTotalController.cpuMillicores(buckets, 1L))
-      .containsExactly(null, 1_000L, null, null, 1_000L);
+      .containsExactly(null, 1_000L, 0L, null, null, null, 1_000L);
+  }
+
+  @Test
+  void millisPerMinuteUsesOnlyTheSelectedPartOfEachBucket() {
+    final Instant from = Instant.EPOCH.plusSeconds(3600);
+    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(7200), 1, 60_000L),
+      120, from)).isEqualTo(1);
+    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(14400), 1, 120_000L),
+      120, from)).isEqualTo(1);
+    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(16200), 1, 30_000L),
+      120, from)).isEqualTo(1);
   }
 
   @Test

@@ -468,9 +468,8 @@
     if (!selectedRange || !chartData.timestamps || !chartData.timestamps.length) {
       return '';
     }
-    const start = new Date(chartData.timestamps[selectedRange.start]);
-    const end = new Date(chartData.timestamps[selectedRange.end] + chartData.bucketMinutes * 60 * 1000);
-    return start.toLocaleString() + ' - ' + end.toLocaleString();
+    const bounds = window.DashboardCharts.selectionBounds(chartData, selectedRange.start, selectedRange.end);
+    return bounds.from.toLocaleString() + ' - ' + bounds.to.toLocaleString();
   };
 
   const updateSelectionStatus = function () {
@@ -495,7 +494,7 @@
       start++;
     }
     let end = chartData.timestamps.length - 1;
-    while (end >= 0 && chartData.timestamps[end] >= to) {
+    while (end >= 0 && chartData.timestamps[end] > to) {
       end--;
     }
     if (start > end || end < 0 || start >= chartData.timestamps.length) {
@@ -519,10 +518,10 @@
     selectedRange = {start: start, end: end};
     updateSelectionStatus();
     updateCharts();
-    const bucketMillis = chartData.bucketMinutes * 60 * 1000;
+    const bounds = window.DashboardCharts.selectionBounds(chartData, start, end);
     const current = new URLSearchParams(window.location.search);
-    current.set('from', new Date(chartData.timestamps[start] - 1).toISOString());
-    current.set('to', new Date(chartData.timestamps[end] + bucketMillis - 1).toISOString());
+    current.set('from', bounds.from.toISOString());
+    current.set('to', bounds.to.toISOString());
     window.location.href = window.location.pathname + '?' + current.toString();
   };
 
@@ -1439,6 +1438,11 @@
         return response.json();
       })
       .then(function (data) {
+        const displayedUrl = new URL(window.location.href);
+        ['range', 'from', 'to'].forEach(function (name) {
+          displayedUrl.searchParams.set(name, url.searchParams.get(name));
+        });
+        window.history.replaceState(window.history.state, '', displayedUrl);
         data.timeRange = {from: from, to: to};
         applyPolledData(data);
         restoreZoomLegendState(series);

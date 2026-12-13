@@ -427,10 +427,8 @@
       }
       return;
     }
-    const start = new Date(selectionData.timestamps[selectedRange.start]);
-    const end = new Date(selectionData.timestamps[selectedRange.end]
-      + selectionData.bucketMinutes * 60 * 1000);
-    text.textContent = 'Selected: ' + start.toLocaleString() + ' - ' + end.toLocaleString();
+    const bounds = window.DashboardCharts.selectionBounds(selectionData, selectedRange.start, selectedRange.end);
+    text.textContent = 'Selected: ' + bounds.from.toLocaleString() + ' - ' + bounds.to.toLocaleString();
     status.hidden = false;
   };
 
@@ -446,7 +444,7 @@
       start++;
     }
     let end = selectionData.timestamps.length - 1;
-    while (end >= 0 && selectionData.timestamps[end] >= to) {
+    while (end >= 0 && selectionData.timestamps[end] > to) {
       end--;
     }
     return start <= end ? {start: start, end: end} : null;
@@ -464,10 +462,10 @@
     selectedRange = {start: start, end: end};
     updateSelectionStatus();
     updateCharts();
-    const bucketMillis = selectionData.bucketMinutes * 60 * 1000;
+    const bounds = window.DashboardCharts.selectionBounds(selectionData, start, end);
     const current = new URLSearchParams(window.location.search);
-    current.set('from', new Date(selectionData.timestamps[start] - 1).toISOString());
-    current.set('to', new Date(selectionData.timestamps[end] + bucketMillis - 1).toISOString());
+    current.set('from', bounds.from.toISOString());
+    current.set('to', bounds.to.toISOString());
     window.location.href = window.location.pathname + '?' + current.toString();
   };
 

@@ -81,10 +81,11 @@ window.DashboardCharts = (function () {
     const bucketMinutes = Math.max(preferredBucketMinutes, Math.ceil(rangeMinutes / 180));
     const bucketMillis = bucketMinutes * 60000;
     const timestamps = [];
-    for (let timestamp = Math.floor(from / bucketMillis) * bucketMillis; timestamp < to;
+    for (let timestamp = (Math.floor(from / bucketMillis) + 1) * bucketMillis; timestamp < to;
          timestamp += bucketMillis) {
       timestamps.push(timestamp);
     }
+    timestamps.push(to);
     return {
       labels: timestamps.map(function (timestamp) { return new Date(timestamp).toISOString(); }),
       timestamps: timestamps,
@@ -462,6 +463,24 @@ window.DashboardCharts = (function () {
     renderSeriesLegendLabelToggle(container);
   }
 
+  function selectionBounds(data, start, end) {
+    const times = data.timestamps;
+    const step = data.bucketMinutes * 60000;
+    let from = start > 0 ? times[start - 1] : (Math.ceil(times[0] / step) - 1) * step;
+    if (start === 0) {
+      const params = new URLSearchParams(window.location.search);
+      const customFrom = Date.parse(params.get('from'));
+      const preset = /^(\d+)([mhd])$/.exec(params.get('range') || '4h');
+      if (Number.isFinite(customFrom)) {
+        from = Math.max(from, customFrom);
+      } else if (preset) {
+        const minutes = Number(preset[1]) * {m: 1, h: 60, d: 1440}[preset[2]];
+        from = Math.max(from, times[times.length - 1] - minutes * 60000);
+      }
+    }
+    return {from: new Date(from), to: new Date(times[end])};
+  }
+
   function attachRangeSelection(canvas, chartSupplier, dataSupplier) {
     if (!canvas || canvas.dataset.rangeSelectionAttached === 'true') {
       return;
@@ -502,10 +521,10 @@ window.DashboardCharts = (function () {
       }
       const start = Math.min(startIndex, endIndex);
       const end = Math.max(startIndex, endIndex);
-      const bucketMillis = (data.bucketMinutes || 1) * 60 * 1000;
+      const bounds = selectionBounds(data, start, end);
       const current = new URLSearchParams(window.location.search);
-      current.set('from', new Date(data.timestamps[start] - 1).toISOString());
-      current.set('to', new Date(data.timestamps[end] + bucketMillis - 1).toISOString());
+      current.set('from', bounds.from.toISOString());
+      current.set('to', bounds.to.toISOString());
       window.location.href = window.location.pathname + '?' + current.toString();
       startIndex = null;
     }
@@ -576,7 +595,7 @@ window.DashboardCharts = (function () {
     timeOnly, minutesOfDay, pickIntervalMinutes, buildXScale, tooltipOptions, htmlTooltip,
     hideHtmlTooltip, localize, emptyDataForRange,
     pointerOnHover, durationUnitFor, compactDuration, detailedDuration,
-    durationValue, attachRangeSelection,
+    durationValue, attachRangeSelection, selectionBounds,
     themeColors, applyTheme, crosshair, setSharedCrosshairTimestamp, renderSeriesLegend,
     appendSeriesLegendLabel, renderSeriesLegendLabelToggle
   };

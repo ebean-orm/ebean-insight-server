@@ -466,6 +466,7 @@ public class UIQueryTotalController {
       : Duration.between(from, to).toMillis() / 1000d;
 
     int colorIndex = 0;
+    final Instant queryStart = chartWindowStart(data, firstBuckets, from);
     for (MetricTimeseriesTopSeries s : series) {
       final String color = s.other() ? Palette.OTHER_COLOR : Palette.colorFor(colorIndex++);
 
@@ -474,7 +475,7 @@ public class UIQueryTotalController {
       final List<MetricTimeBucket> buckets = s.buckets();
       for (int i = 0; i < bucketCount; i++) {
         final MetricTimeBucket bucket = buckets.get(i);
-        final long ms = bucket.total() / 1000L / data.bucketMinutes();
+        final long ms = millisPerMinute(bucket, data.bucketMinutes(), queryStart);
         valuesMs.add(ms);
         execCount += bucket.count();
       }
@@ -510,7 +511,7 @@ public class UIQueryTotalController {
     final ChartData datasourcePoolTiming = datasourcePoolDashboard
       ? timingChartData(datasourcePoolTimingData, poolColors(datasourcePool))
       : emptyDataChart();
-    final ChartData webApi = webApiDashboard ? timerChartData(webApiData, "total") : emptyDataChart();
+    final ChartData webApi = webApiDashboard ? timerChartData(webApiData, "total", false, from) : emptyDataChart();
     final ChartData webApiMean = webApiDashboard
       ? timerChartData(webApiData, "mean") : emptyDataChart();
     final ChartData webApiMax = webApiDashboard
@@ -528,7 +529,7 @@ public class UIQueryTotalController {
     final String queryLoad = formatRate(totalMicros / 1_000_000d / elapsedSeconds);
     final String webApiLoad = formatRate(webApiMicros / 1_000_000d / elapsedSeconds);
     final ChartData httpRoute = httpServerDashboard
-      ? timerChartData(httpRouteData, "total") : emptyDataChart();
+      ? timerChartData(httpRouteData, "total", false, from) : emptyDataChart();
     final ChartData httpRouteMean = httpServerDashboard
       ? timerChartData(httpRouteData, "mean") : emptyDataChart();
     final ChartData httpRouteMax = httpServerDashboard
@@ -564,7 +565,7 @@ public class UIQueryTotalController {
     final String httpServer5xxRate = formatRate(httpServer5xxExecutions / elapsedSeconds);
     final String httpServer5xxPercent = formatRate(httpStatusExecutions == 0L
       ? 0d : 100d * httpServer5xxExecutions / httpStatusExecutions);
-    final ChartData dml = dmlDashboard ? timerChartData(dmlData, "total") : emptyDataChart();
+    final ChartData dml = dmlDashboard ? timerChartData(dmlData, "total", false, from) : emptyDataChart();
     final ChartData dmlMean = dmlDashboard ? timerChartData(dmlData, "mean") : emptyDataChart();
     final ChartData dmlMax = dmlDashboard ? timerChartData(dmlData, "max") : emptyDataChart();
     final ChartData dmlCount = dmlDashboard ? timerChartData(dmlData, "count") : emptyDataChart();
@@ -577,7 +578,7 @@ public class UIQueryTotalController {
     final String dmlRate = formatRate(dmlExecutions / elapsedSeconds);
     final String dmlLoad = formatRate(dmlMicros / 1_000_000d / elapsedSeconds);
     final ChartData appComponent = appComponentDashboard
-      ? timerChartData(appComponentData, "total") : emptyDataChart();
+      ? timerChartData(appComponentData, "total", false, from) : emptyDataChart();
     final ChartData appComponentMean = appComponentDashboard
       ? timerChartData(appComponentData, "mean") : emptyDataChart();
     final ChartData appComponentMax = appComponentDashboard
@@ -827,14 +828,32 @@ public class UIQueryTotalController {
   }
 
   private ChartData timerChartData(MetricTimeseriesTop data, String mode) {
-    return timerChartData(data, mode, false);
+    return timerChartData(data, mode, false, null);
   }
 
-  private ChartData timerChartData(MetricTimeseriesTop data, String mode, boolean httpStatusColors) {
+  private static Instant chartWindowStart(MetricTimeseriesTop data, List<MetricTimeBucket> buckets,
+                                          @Nullable Instant from) {
+    if (from != null) {
+      return from;
+    }
+    return buckets.isEmpty() ? Instant.MIN : buckets.getLast().eventTime().minus(Duration.ofMinutes(data.windowMinutes()));
+  }
+
+  static long millisPerMinute(MetricTimeBucket bucket, long bucketMinutes, Instant windowStart) {
+    final Instant end = bucket.eventTime();
+    final long step = bucketMinutes * 60L;
+    final Instant start = Instant.ofEpochSecond(Math.floorDiv(end.minusNanos(1).getEpochSecond(), step) * step);
+    final long nanos = Duration.between(start.isBefore(windowStart) ? windowStart : start, end).toNanos();
+    return (long) (bucket.total() * 60_000_000d / nanos);
+  }
+
+  private ChartData timerChartData(MetricTimeseriesTop data, String mode, boolean httpStatusColors,
+                                   @Nullable Instant from) {
     if (data.series().isEmpty()) {
       return emptyDataChart();
     }
     final List<MetricTimeBucket> firstBuckets = data.series().get(0).buckets();
+    final Instant windowStart = chartWindowStart(data, firstBuckets, from);
     final List<String> labels = firstBuckets.stream()
       .map(bucket -> BUCKET_LABEL_FORMAT.format(bucket.eventTime()))
       .toList();
@@ -849,7 +868,7 @@ public class UIQueryTotalController {
           case "mean" -> bucket.count() == 0L ? null : (bucket.total() / bucket.count()) / 1000L;
           case "max" -> bucket.count() == 0L ? null : bucket.max() / 1000L;
           case "count" -> bucket.count();
-          default -> bucket.total() / 1000L / data.bucketMinutes();
+          default -> millisPerMinute(bucket, data.bucketMinutes(), windowStart);
         };
       }).toList();
       final String color = httpStatusColors
@@ -882,7 +901,7 @@ public class UIQueryTotalController {
   }
 
   private ChartData httpStatusClassChartData(MetricTimeseriesTop data, String statusClass) {
-    final ChartData allClasses = timerChartData(data, "count", true);
+    final ChartData allClasses = timerChartData(data, "count", true, null);
     return new ChartData(allClasses.labels(), allClasses.timestamps(),
       allClasses.datasets().stream().filter(dataset -> statusClass.equals(dataset.label())).toList(),
       allClasses.bucketMinutes());
@@ -1039,7 +1058,7 @@ public class UIQueryTotalController {
         values.add(null);
       } else {
         final long delta = current - previous;
-        values.add(delta > 0L
+        values.add(delta >= 0L
           ? Math.round(delta / (bucketMinutes * 60d * 1_000d))
           : null);
       }
