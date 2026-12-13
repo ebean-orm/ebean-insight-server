@@ -2058,6 +2058,7 @@ public final class V1QueryService {
       from %s t
       join ebean_insight.app_metric m on m.id = t.metric_id
       where t.event_time > :from
+        and t.event_time <= :to
         and t.app_id = :appId
       """
       + (isBlank(name) ? "" : "  and m.name = :name\n")
@@ -2071,6 +2072,7 @@ public final class V1QueryService {
     final SqlQuery query = DB.sqlQuery(sql)
       .setLabel("grandHashCount")
       .setParameter("from", window.from())
+      .setParameter("to", window.to())
       .setParameter("appId", app.getId());
     bindCommonFilters(query, name, kind, type, planCapable, envId);
     final Long result = query.mapTo((rs, _) -> rs.getLong("hash_count")).findOne();

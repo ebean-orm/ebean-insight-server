@@ -108,6 +108,11 @@ class TopTimeseriesQueryTest {
     assertThat(bucketTotal(other, prevMinute)).isEqualTo(150L);
     assertThat(bucketTotal(other, eventMinute)).isEqualTo(40L);
 
+    final var historical = queryService.getTopAppMetricsTimeseries(APP, "ebean.query", null, null,
+      "total", 2, null, ENV, prevMinute.minusSeconds(60), prevMinute);
+    assertThat(historical.series()).filteredOn(MetricTimeseriesTopSeries::other)
+      .extracting(MetricTimeseriesTopSeries::hashCount).containsExactly(2L);
+
     // Dense zero-fill: a bucket outside the seeded minutes is present with zero total for every series.
     final Instant farBucket = eventMinute.minus(30, ChronoUnit.MINUTES);
     assertThat(bucketTotal(seriesX, farBucket)).isEqualTo(0L);

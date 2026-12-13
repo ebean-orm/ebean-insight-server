@@ -976,7 +976,7 @@ public class UIQueryTotalController {
         datasets.add(new ChartData.ChartDataset(
           pod + " · System",
           aggregatePods
-            ? cpuMillicoresFromDeltas(systemSeries.buckets(), system.bucketMinutes())
+            ? cpuMillicoresFromDeltas(systemSeries.buckets())
             : cpuMillicores(systemSeries.buckets(), system.bucketMinutes()),
           Palette.colorFor(1)));
       }
@@ -987,7 +987,7 @@ public class UIQueryTotalController {
         datasets.add(new ChartData.ChartDataset(
           pod + " · User",
           aggregatePods
-            ? cpuMillicoresFromDeltas(userSeries.buckets(), user.bucketMinutes())
+            ? cpuMillicoresFromDeltas(userSeries.buckets())
             : cpuMillicores(userSeries.buckets(), user.bucketMinutes()),
           Palette.colorFor(0)));
       }
@@ -1048,12 +1048,11 @@ public class UIQueryTotalController {
     return values;
   }
 
-  static List<Long> cpuMillicoresFromDeltas(List<MetricTimeBucket> buckets, long bucketMinutes) {
-    final double bucketMillis = bucketMinutes * 60d * 1_000d;
+  static List<Long> cpuMillicoresFromDeltas(List<MetricTimeBucket> buckets) {
     return buckets.stream()
       .map(bucket -> bucket.count() == 0L
         ? null
-        : Long.valueOf(Math.round(bucket.total() / bucketMillis)))
+        : Math.round(bucket.total() / (bucket.count() * 60_000d)))
       .toList();
   }
 
