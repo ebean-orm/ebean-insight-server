@@ -1,6 +1,7 @@
 package org.ebean.monitor.domain;
 
 import io.ebean.annotation.DbForeignKey;
+import io.ebean.annotation.Index;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.ManyToOne;
@@ -13,6 +14,9 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "ebean_insight.query_plan")
+@Index(name = "ix_query_plan_shape_history", definition = """
+  create index ix_query_plan_shape_history on ebean_insight.query_plan
+    (app_id, env_id, hash, when_captured, id) where plan_shape_hash is not null""")
 public class DQueryPlan extends BaseDomain {
 
   @DbForeignKey(noConstraint = true)

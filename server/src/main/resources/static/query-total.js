@@ -975,16 +975,6 @@
     const colorsByLabel = new Map(chartData.datasets.map(function (entry) {
       return [entry.label, entry.backgroundColor];
     }));
-    const compactValue = function (value) {
-      const absolute = Math.abs(value);
-      if (absolute >= 1000000) {
-        return (value / 1000000).toFixed(1).replace(/\.0$/, '') + 'm';
-      }
-      if (absolute >= 1000) {
-        return (value / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
-      }
-      return String(Math.round(value));
-    };
     const rankingElementsAtEvent = function (chart, event, elements) {
       if (elements.length) {
         return elements;
@@ -1077,7 +1067,7 @@
           meta.data.forEach(function (bar, index) {
             const x = bar.base + 8;
             const y = bar.y;
-            const value = compactValue(rankingData.datasets[0].data[index]);
+            const value = window.DashboardCharts.rankingMillis(rankingData.datasets[0].data[index]);
             const valueX = bar.base - 8;
             context.fillText(rankingData.labels[index], x, y);
             context.textAlign = 'right';

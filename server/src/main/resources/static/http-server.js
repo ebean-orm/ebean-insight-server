@@ -242,16 +242,6 @@
       }, 0);
       const durationUnit = window.DashboardCharts.durationUnitFor(maxValue);
       const styles = getComputedStyle(document.documentElement);
-      const compactValue = function (value) {
-        const absolute = Math.abs(value);
-        if (absolute >= 1000000) {
-          return (value / 1000000).toFixed(1).replace(/\.0$/, '') + 'm';
-        }
-        if (absolute >= 1000) {
-          return (value / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
-        }
-        return String(Math.round(value));
-      };
       chart = new Chart(canvas.getContext('2d'), {
         type: 'bar',
         data: {
@@ -316,7 +306,7 @@
             chart.getDatasetMeta(0).data.forEach(function (bar, index) {
               const labelX = bar.base + 8;
               const valueX = bar.base - 8;
-              const value = compactValue(dataset.data[index]);
+              const value = window.DashboardCharts.rankingMillis(dataset.data[index]);
               context.fillText(data.labels[index], labelX, bar.y);
               context.textAlign = 'right';
               context.fillText(value, valueX, bar.y);

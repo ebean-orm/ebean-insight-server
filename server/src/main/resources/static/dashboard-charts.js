@@ -144,6 +144,17 @@ window.DashboardCharts = (function () {
     return durationValue(value, unit) + ' ' + unit;
   }
 
+  function rankingMillis(value) {
+    const absolute = Math.abs(value);
+    if (absolute >= 1000000) {
+      return Number((value / 1000000).toFixed(1)) + 'm';
+    }
+    if (absolute >= 1000) {
+      return Number((value / 1000).toFixed(1)) + 'k';
+    }
+    return String(Number(value.toFixed(3)));
+  }
+
   function durationValue(value, unit) {
     const divisor = unit === 's' ? 1000 : unit === 'min' ? 60000 : unit === 'h' ? 3600000 : 1;
     const scaled = value / divisor;
@@ -610,7 +621,7 @@ window.DashboardCharts = (function () {
     timeOnly, minutesOfDay, pickIntervalMinutes, buildXScale, tooltipOptions, htmlTooltip,
     hideHtmlTooltip, localize, emptyDataForRange, countsPerMinute, timerRateChart,
     pointerOnHover, durationUnitFor, compactDuration, detailedDuration,
-    durationValue, attachRangeSelection, selectionBounds,
+    durationValue, rankingMillis, attachRangeSelection, selectionBounds,
     themeColors, applyTheme, crosshair, setSharedCrosshairTimestamp, renderSeriesLegend,
     appendSeriesLegendLabel, renderSeriesLegendLabelToggle
   };

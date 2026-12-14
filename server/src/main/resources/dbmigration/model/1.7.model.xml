@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<migration xmlns="http://ebean-orm.github.io/xml/ns/dbmigration">
+    <changeSet type="apply">
+        <createIndex indexName="ix_query_plan_shape_history" tableName="ebean_insight.query_plan" columns="" definition="create index ix_query_plan_shape_history on ebean_insight.query_plan&#10;  (app_id, env_id, hash, when_captured, id) where plan_shape_hash is not null"/>
+    </changeSet>
+</migration>
