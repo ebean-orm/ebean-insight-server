@@ -23,15 +23,13 @@
   let activeDragCanvas = null;
   let activeDragChart = null;
   let dragging = false;
-  const currentUrl = new URL(window.location.href);
   const autoRefreshRanges = new Set(['30m', '1h', '4h']);
   const autoRefreshControl = document.getElementById('auto-refresh-control');
   const autoRefreshToggle = document.getElementById('auto-refresh-toggle');
   const autoRefreshRing = document.getElementById('auto-refresh-ring');
   const autoRefreshSeconds = document.getElementById('auto-refresh-seconds');
   const autoRefreshTimerDisplay = autoRefreshSeconds ? autoRefreshSeconds.parentElement : null;
-  const autoRefreshEnabled = autoRefreshRanges.has(currentUrl.searchParams.get('range'))
-    && !currentUrl.searchParams.has('from') && !currentUrl.searchParams.has('to');
+  const autoRefreshEnabled = autoRefreshRanges.has(document.querySelector('select[name="range"]')?.value);
   const autoRefreshStorageKey = 'insight.ux.metricDetail.autoRefresh';
   const autoRefreshStatus = document.getElementById('auto-refresh-status');
   let pollMetricDetailData = null;

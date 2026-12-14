@@ -15,7 +15,7 @@
   const autoRefreshRing = document.getElementById('auto-refresh-ring');
   const autoRefreshSeconds = document.getElementById('auto-refresh-seconds');
   const autoRefreshTimerDisplay = autoRefreshSeconds ? autoRefreshSeconds.parentElement : null;
-  const autoRefreshEnabled = autoRefreshRanges.has(currentUrl.searchParams.get('range'));
+  const autoRefreshEnabled = autoRefreshRanges.has(document.querySelector('select[name="range"]')?.value);
   const autoRefreshStorageKey = 'insight.ux.top.autoRefresh';
   let autoRefreshTimer = null;
   let autoRefreshRemaining = 60;
@@ -271,8 +271,8 @@
       return {start: end - zoomRangeMinutes[preset] * 60000, end, preset};
     };
 
-    const frameUrl = function (chartId, start, end) {
-      const url = new URL(window.location.href);
+    const frameUrl = function (chartId, start, end, base) {
+      const url = new URL(base);
       url.pathname = '/ux/top';
       url.searchParams.set('app', selectedApp);
       url.searchParams.set('zoom', chartId);
@@ -283,10 +283,10 @@
       return url.toString();
     };
 
-    const loadFrame = function (chartId, start, end) {
+    const loadFrame = function (chartId, start, end, base = window.location.href) {
       displayedWindow = navigationWindow = {start, end, preset: range.value};
       status.textContent = '';
-      frame.src = frameUrl(chartId, start, end);
+      frame.src = frameUrl(chartId, start, end, base);
     };
 
     frame.addEventListener('load', function () {
@@ -307,7 +307,9 @@
 
     const refreshFrame = async function (start, end) {
       if (!frame.contentWindow.insightTopDataRefresh) {
-        range.value = navigationWindow.preset;
+        const location = frame.contentDocument?.location;
+        const base = location?.pathname === '/ux/top' ? location.href : frame.src;
+        loadFrame(new URL(frame.src).searchParams.get('zoom'), start, end, base);
         return;
       }
       const requested = {start, end, preset: range.value};
