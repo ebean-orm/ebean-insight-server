@@ -25,7 +25,7 @@
       window.location.reload();
     }
   };
-  let autoRefreshInFlight = false;
+  let autoRefreshRequest = null;
   const autoRefreshStatus = document.getElementById('auto-refresh-status');
 
   document.querySelectorAll('.top-chart-legend[data-label-state]').forEach(function (legend) {
@@ -89,6 +89,8 @@
   };
 
   const stopAutoRefresh = function () {
+    autoRefreshRequest?.abort();
+    autoRefreshRequest = null;
     if (autoRefreshTimer !== null) {
       window.clearInterval(autoRefreshTimer);
       autoRefreshTimer = null;
@@ -102,7 +104,7 @@
     autoRefreshTimer = window.setInterval(function () {
       autoRefreshRemaining = Math.max(0, autoRefreshRemaining - 1);
       updateAutoRefreshDisplay();
-      if (autoRefreshRemaining === 0 && !autoRefreshInFlight) {
+      if (autoRefreshRemaining === 0 && !autoRefreshRequest) {
         poll();
       }
     }, 1000);
@@ -1395,10 +1397,11 @@
   };
 
   function poll() {
-    if (autoRefreshInFlight) {
+    if (autoRefreshRequest) {
       return;
     }
-    autoRefreshInFlight = true;
+    const request = new AbortController();
+    autoRefreshRequest = request;
     const url = new URL('/ux/top/data', window.location.origin);
     const current = new URLSearchParams(window.location.search);
     ['app', 'env', 'range', 'from', 'to', 'layout'].forEach(function (name) {
@@ -1409,7 +1412,7 @@
         url.searchParams.set(name, value);
       }
     });
-    fetch(url, {headers: {Accept: 'application/json'}, cache: 'no-store'})
+    fetch(url, {headers: {Accept: 'application/json'}, cache: 'no-store', signal: request.signal})
       .then(function (response) {
         if (!response.ok) {
           throw new Error('Refresh failed: ' + response.status);
@@ -1417,6 +1420,9 @@
         return response.json();
       })
       .then(function (data) {
+        if (request.signal.aborted) {
+          return;
+        }
         onPollData(data);
         autoRefreshRemaining = 60;
         if (autoRefreshStatus) {
@@ -1426,6 +1432,9 @@
         updateAutoRefreshDisplay();
       })
       .catch(function () {
+        if (request.signal.aborted) {
+          return;
+        }
         autoRefreshRemaining = 5;
         if (autoRefreshStatus) {
           autoRefreshStatus.textContent = 'Refresh unavailable';
@@ -1434,7 +1443,9 @@
         updateAutoRefreshDisplay();
       })
       .finally(function () {
-        autoRefreshInFlight = false;
+        if (autoRefreshRequest === request) {
+          autoRefreshRequest = null;
+        }
       });
   }
 

@@ -34,7 +34,7 @@
   const autoRefreshStatus = document.getElementById('auto-refresh-status');
   let pollMetricDetailData = null;
   let autoRefreshTimer = null;
-  let autoRefreshInFlight = false;
+  let autoRefreshRequest = null;
   let autoRefreshRemaining = 60;
 
   const updateAutoRefreshDisplay = function () {
@@ -51,6 +51,8 @@
   };
 
   const stopAutoRefresh = function () {
+    autoRefreshRequest?.abort();
+    autoRefreshRequest = null;
     if (autoRefreshTimer !== null) {
       window.clearInterval(autoRefreshTimer);
       autoRefreshTimer = null;
@@ -65,9 +67,9 @@
       if (document.visibilityState !== 'visible') {
         return;
       }
-      autoRefreshRemaining -= 1;
+      autoRefreshRemaining = Math.max(0, autoRefreshRemaining - 1);
       updateAutoRefreshDisplay();
-      if (autoRefreshRemaining <= 0 && pollMetricDetailData && !autoRefreshInFlight) {
+      if (autoRefreshRemaining === 0 && pollMetricDetailData && !autoRefreshRequest) {
         pollMetricDetailData();
       }
     }, 1000);
@@ -889,10 +891,11 @@
   };
 
   const poll = function () {
-    if (autoRefreshInFlight || document.visibilityState !== 'visible') {
+    if (autoRefreshRequest || document.visibilityState !== 'visible') {
       return;
     }
-    autoRefreshInFlight = true;
+    const request = new AbortController();
+    autoRefreshRequest = request;
     const url = new URL('/ux/metric-detail/data', window.location.origin);
     const current = new URLSearchParams(window.location.search);
     ['app', 'env', 'range', 'label', 'from', 'to', 'tz'].forEach(function (name) {
@@ -903,7 +906,7 @@
         url.searchParams.set(name, value);
       }
     });
-    fetch(url, {headers: {Accept: 'application/json'}, cache: 'no-store'})
+    fetch(url, {headers: {Accept: 'application/json'}, cache: 'no-store', signal: request.signal})
       .then(function (response) {
         if (!response.ok) {
           throw new Error('Refresh failed: ' + response.status);
@@ -911,6 +914,9 @@
         return response.json();
       })
       .then(function (data) {
+        if (request.signal.aborted) {
+          return;
+        }
         applyPolledData(data);
         autoRefreshRemaining = 60;
         if (autoRefreshStatus) {
@@ -920,6 +926,9 @@
         updateAutoRefreshDisplay();
       })
       .catch(function () {
+        if (request.signal.aborted) {
+          return;
+        }
         autoRefreshRemaining = 5;
         if (autoRefreshStatus) {
           autoRefreshStatus.textContent = 'Refresh unavailable';
@@ -928,7 +937,9 @@
         updateAutoRefreshDisplay();
       })
       .finally(function () {
-        autoRefreshInFlight = false;
+        if (autoRefreshRequest === request) {
+          autoRefreshRequest = null;
+        }
       });
   };
 
