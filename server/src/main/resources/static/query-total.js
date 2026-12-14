@@ -289,6 +289,22 @@
       frame.src = frameUrl(chartId, start, end);
     };
 
+    frame.addEventListener('load', function () {
+      const location = frame.contentDocument?.location;
+      if (!zoomDialog.open || location?.pathname !== '/ux/top') {
+        return;
+      }
+      const params = new URLSearchParams(location.search);
+      const start = Date.parse(params.get('from'));
+      const end = Date.parse(params.get('to'));
+      if (start < end && (start !== displayedWindow.start || end !== displayedWindow.end)) {
+        openingWindow = displayedWindow = navigationWindow = {start, end, preset: 'custom'};
+        range.querySelector('[value="custom"]').hidden = false;
+        range.value = 'custom';
+        status.textContent = '';
+      }
+    });
+
     const refreshFrame = async function (start, end) {
       if (!frame.contentWindow.insightTopDataRefresh) {
         range.value = navigationWindow.preset;
@@ -1343,30 +1359,6 @@
     window.dispatchEvent(new CustomEvent('insight-top-data', {detail: data}));
   };
 
-  const zoomLegendState = function () {
-    return Array.from(document.querySelectorAll('.legend-series-toggle')).filter(function (button) {
-      return !button.closest('[hidden], .jvm-section, .datasource-pool-section');
-    }).map(function (button) {
-      return {
-        label: button.dataset.label || '',
-        pod: button.dataset.pod || '',
-        visible: button.getAttribute('aria-pressed') === 'true'
-      };
-    });
-  };
-
-  const restoreZoomLegendState = function (series) {
-    series.forEach(function (state) {
-      const selector = state.pod
-        ? '.legend-series-toggle[data-pod="' + CSS.escape(state.pod) + '"]'
-        : '.legend-series-toggle[data-label="' + CSS.escape(state.label) + '"]';
-      const button = document.querySelector(selector);
-      if (button && (button.getAttribute('aria-pressed') === 'true') !== state.visible) {
-        button.dispatchEvent(new MouseEvent('click', {bubbles: true, ctrlKey: true}));
-      }
-    });
-  };
-
   let zoomRequestId = 0;
   window.insightTopDataRefresh = function (from, to) {
     const requestId = ++zoomRequestId;
@@ -1379,7 +1371,6 @@
     url.searchParams.set('range', 'custom');
     url.searchParams.set('from', new Date(from).toISOString());
     url.searchParams.set('to', new Date(to).toISOString());
-    const series = zoomLegendState();
     return fetch(url, {headers: {Accept: 'application/json'}, cache: 'no-store'})
       .then(function (response) {
         if (!response.ok) {
@@ -1398,7 +1389,6 @@
         window.history.replaceState(window.history.state, '', displayedUrl);
         data.timeRange = {from: from, to: to};
         applyPolledData(data);
-        restoreZoomLegendState(series);
       });
   };
 
