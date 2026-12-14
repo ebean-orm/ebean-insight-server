@@ -44,7 +44,7 @@
     </form>
   {{/filters}}
   {{$body}}
-    <link rel="stylesheet" href="/static/query-total.css?v=65">
+    <link rel="stylesheet" href="/static/query-total.css?v=66">
 
     {{^hasData}}
       <article>
@@ -251,8 +251,8 @@
             </div>
           </article>
         </div>
-        {{#showHttpRouteTopRankings}}
-          <div class="top-ranking-grid http-route-ranking-grid">
+        {{^compactLayout}}
+          <div class="top-ranking-grid http-route-ranking-grid"{{^showHttpRouteTopRankings}} hidden{{/showHttpRouteTopRankings}}>
             <article class="query-total-section" data-chart-id="http-route-top-by-time">
               <header class="chart-section-header chart-no-controls">
                 Top HTTP route by time
@@ -274,7 +274,7 @@
               </div>
             </article>
           </div>
-        {{/showHttpRouteTopRankings}}
+        {{/compactLayout}}
       {{/httpServerDashboard}}
 
       {{#webApiDashboard}}
@@ -521,8 +521,8 @@
 
       </div>
 
-      {{#showTopRankings}}
-        <div class="top-ranking-grid">
+      {{#queryDashboard}}{{^compactLayout}}
+        <div id="query-ranking-grid" class="top-ranking-grid"{{^showTopRankings}} hidden{{/showTopRankings}}>
           <article class="query-total-section" data-chart-id="top-by-time">
             <header class="chart-section-header chart-no-controls">Top by time <button type="button" class="chart-expand-btn" data-chart-zoom="top-by-time" aria-label="Expand top by time chart" title="Expand chart">↗</button></header>
             <div class="ranking-chart-wrap">
@@ -536,7 +536,7 @@
             </div>
           </article>
         </div>
-      {{/showTopRankings}}
+      {{/compactLayout}}{{/queryDashboard}}
 
       {{#dmlDashboard}}
         <div class="web-api-grid web-api-primary-grid dml-grid">
@@ -717,12 +717,12 @@
     <script type="application/json" id="component-count-data">{{{appComponentCountJson}}}</script>
     <script src="/static/vendor/chart.umd.min.js"></script>
     <script src="/static/dashboard-charts.js?v=27"></script>
-    <script src="/static/query-total.js?v=49"></script>
+    <script src="/static/query-total.js?v=50"></script>
     <script src="/static/datasource-pool.js?v=10"></script>
     <script src="/static/datasource-pool-timing.js?v=10"></script>
     <script src="/static/web-api.js?v=20"></script>
     <script src="/static/web-api.js?v=20" data-dashboard="http-route"></script>
-    <script src="/static/http-server.js?v=12"></script>
+    <script src="/static/http-server.js?v=13"></script>
     <script src="/static/web-api.js?v=20" data-dashboard="dml"></script>
     <script src="/static/web-api.js?v=20" data-dashboard="component"></script>
     <script src="/static/series-table.js?v=7"></script>

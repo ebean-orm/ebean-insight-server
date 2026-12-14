@@ -985,14 +985,8 @@
       return;
     }
     let rankingData = window.DashboardCharts.localize(JSON.parse(rankingDataEl.textContent));
-    if (!rankingData.labels || rankingData.labels.length === 0) {
-      return;
-    }
-    const dataset = rankingData.datasets[0];
-    const maxValue = dataset.data.reduce(function (max, value) {
-      return Math.max(max, Number(value) || 0);
-    }, 0);
-    const durationUnit = window.DashboardCharts.durationUnitFor(maxValue);
+    const dataset = rankingData.datasets[0] || {label: 'Top', data: []};
+    let durationUnit = window.DashboardCharts.durationUnitFor(Math.max(0, ...dataset.data));
     const colorsByLabel = new Map(chartData.datasets.map(function (entry) {
       return [entry.label, entry.backgroundColor];
     }));
@@ -1114,12 +1108,12 @@
     rankingCanvas.onpointerleave = clearRankingHover;
     rankingCharts.push({
       chart: rankingChart,
-      labels: rankingData.labels,
       update: function (nextData) {
         rankingData = window.DashboardCharts.localize(nextData);
         rankingChart.data.labels = rankingData.labels;
-        rankingChart.data.datasets[0].data = rankingData.datasets.length
-          ? rankingData.datasets[0].data : [];
+        const values = rankingData.datasets[0]?.data || [];
+        rankingChart.data.datasets[0].data = values;
+        durationUnit = window.DashboardCharts.durationUnitFor(Math.max(0, ...values));
         rankingChart.update('none');
       }
     });
@@ -1383,6 +1377,7 @@
     updateMainChart();
     updateMeanMaxChart();
     if (rankingCharts.length >= 2) {
+      document.getElementById('query-ranking-grid').hidden = !data.showTopRankings;
       rankingCharts[0].update(data.topByTime);
       rankingCharts[1].update(data.topByMean);
     }
@@ -1460,7 +1455,7 @@
     autoRefreshInFlight = true;
     const url = new URL('/ux/top/data', window.location.origin);
     const current = new URLSearchParams(window.location.search);
-    ['app', 'env', 'range', 'from', 'to'].forEach(function (name) {
+    ['app', 'env', 'range', 'from', 'to', 'layout'].forEach(function (name) {
       const value = current.get(name)
         || (name === 'from' || name === 'to' ? '' : (
           document.querySelector('[name="' + name + '"]') || {}).value || '');

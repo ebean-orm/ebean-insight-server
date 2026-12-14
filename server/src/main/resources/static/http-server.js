@@ -200,6 +200,10 @@
 
   window.addEventListener('insight-top-data', function (event) {
     const next = event.detail.httpRoute;
+    const rankingGrid = document.querySelector('.http-route-ranking-grid');
+    if (rankingGrid) {
+      rankingGrid.hidden = !event.detail.showHttpRouteTopRankings;
+    }
     if (next) {
       routeColorsByLabel = new Map(next.datasets.map(function (dataset) {
         return [dataset.label, dataset.backgroundColor];

@@ -374,6 +374,10 @@ body:has(.top-dashboard) .header-filters select {
   margin-bottom: 1rem;
 }
 
+.top-ranking-grid[hidden] {
+  display: none;
+}
+
 .datasource-pool-section .chartjs-wrap {
   height: 215px;
 }
