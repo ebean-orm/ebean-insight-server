@@ -71,18 +71,12 @@ class UIQueryTotalControllerTest {
   }
 
   @Test
-  void millisPerMinuteUsesWholeSourceIntervalsIncludedInEachBucket() {
+  void bucketCoverageCountsWholeSourceIntervals() {
     final Instant from = Instant.EPOCH.plusSeconds(119 * 60);
-    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(7200), 1, 60_000L),
-      120, 60, from)).isEqualTo(1);
-    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(14400), 1, 120_000L),
-      120, 60, from)).isEqualTo(1);
-    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(19800), 1, 60_000L),
-      120, 60, from)).isEqualTo(1);
-    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(16200), 0, 0L),
-      120, 60, from)).isNull();
-    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(18000), 0, 0L),
-      120, 60, from)).isZero();
+    assertThat(UIQueryTotalController.bucketCoverageMinutes(Instant.EPOCH.plusSeconds(7200), 120, 60, from)).isEqualTo(60);
+    assertThat(UIQueryTotalController.bucketCoverageMinutes(Instant.EPOCH.plusSeconds(14400), 120, 60, from)).isEqualTo(120);
+    assertThat(UIQueryTotalController.bucketCoverageMinutes(Instant.EPOCH.plusSeconds(19800), 120, 60, from)).isEqualTo(60);
+    assertThat(UIQueryTotalController.bucketCoverageMinutes(Instant.EPOCH.plusSeconds(16200), 120, 60, from)).isZero();
   }
 
   @Test

@@ -347,7 +347,7 @@
     return;
   }
 
-  let chartData = window.DashboardCharts.localize(JSON.parse(dataEl.textContent));
+  let chartData = window.DashboardCharts.timerRateChart(JSON.parse(dataEl.textContent));
   let meanData = window.DashboardCharts.localize(
     JSON.parse(document.getElementById('top-mean-data').textContent));
   let maxData = window.DashboardCharts.localize(
@@ -1360,7 +1360,7 @@
 
   const applyPolledData = function (data) {
     const emptyQueryData = !data.queryTotal.labels.length && data.timeRange;
-    chartData = window.DashboardCharts.localize(emptyQueryData
+    chartData = window.DashboardCharts.timerRateChart(emptyQueryData
       ? window.DashboardCharts.emptyDataForRange(chartData, data.timeRange) : data.queryTotal);
     meanData = window.DashboardCharts.localize(emptyQueryData
       ? window.DashboardCharts.emptyDataForRange(meanData, data.timeRange) : data.mean);

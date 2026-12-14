@@ -204,6 +204,23 @@ class TopTimeseriesQueryTest {
   }
 
   @Test
+  void sixtyDaySeriesTableIncludesHourlyDataFromTheLastPartialDay() {
+    final String app = APP + "-hourly-table-" + System.nanoTime();
+    final Instant noon = eventMinute.minus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.DAYS).plus(12, ChronoUnit.HOURS);
+    final Instant minute = noon.minus(1, ChronoUnit.MINUTES);
+    seedMinute(app, ENV, minute, """
+      {"name":"ebean.query","tags":"label:X","count":1,"total":30000,"mean":30000,"max":30000,"hash":"hourlytablehash00000000000000001"}
+      """);
+    awaitTimedEntries(app, "ebean.query", 1);
+    new Rollup(database, minute).rollup();
+    new RollupM10(noon).run();
+    new RollupM60(noon).run();
+    final Instant from = noon.minus(60, ChronoUnit.DAYS);
+    final var page = queryService.getMetricSeriesTable(app, "ebean.query", ENV, from, noon, null, "total", true, 0, 10);
+    assertThat(page.rows()).extracting(MetricSeriesTableRow::totalMicros).containsExactly(30_000L);
+  }
+
+  @Test
   @Order(6)
   void seriesTableIncludesAllLabelsAndSupportsSearchAndPagination() {
     final String tableApp = APP + "-table-" + System.nanoTime();

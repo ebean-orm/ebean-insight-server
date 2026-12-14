@@ -257,7 +257,7 @@ public class UIQueryTotalController {
       : service.getMetricSeriesTable(selectedApp, metricName, env, request.from(), request.to(),
         searchParam, sort, descending, page, SERIES_TABLE_PAGE_SIZE);
     final long elapsedSeconds = windowCoverageSeconds(request.from(), request.to(), request.windowMinutes(),
-      V1QueryService.seriesTableSourceMinutes(request.windowMinutes()));
+      V1QueryService.topTimeseriesSourceMinutes(request.windowMinutes()));
     final List<SeriesTableRow> rows = result.rows().stream()
       .map(row -> toSeriesTableRow(row, family, request))
       .toList();
@@ -468,15 +468,15 @@ public class UIQueryTotalController {
     for (MetricTimeseriesTopSeries s : series) {
       final String color = s.other() ? Palette.OTHER_COLOR : Palette.colorFor(colorIndex++);
 
-      final List<Long> valuesMs = new ArrayList<>(bucketCount);
+      final List<Long> valuesMicros = new ArrayList<>(bucketCount);
       long execCount = 0L;
       final List<MetricTimeBucket> buckets = s.buckets();
       for (int i = 0; i < bucketCount; i++) {
         final MetricTimeBucket bucket = buckets.get(i);
-        valuesMs.add(millisPerMinute(bucket, data.bucketMinutes(), sourceMinutes, queryStart));
+        valuesMicros.add(bucket.total());
         execCount += bucket.count();
       }
-      datasets.add(new ChartData.ChartDataset(s.group(), valuesMs, color));
+      datasets.add(new ChartData.ChartDataset(s.group(), valuesMicros, color));
 
       final long totalMs = s.totalMicros() / 1000L;
       final long avgMs = execCount == 0L ? 0L : totalMs / execCount;
@@ -491,7 +491,8 @@ public class UIQueryTotalController {
 
     final List<Long> timestamps = firstBuckets.stream().map(bucket -> bucket.eventTime().toEpochMilli()).toList();
     final ChartData chartData = queryData
-      ? new ChartData(labels, timestamps, datasets, data.bucketMinutes(), List.of())
+      ? new ChartData(labels, timestamps, datasets, data.bucketMinutes(),
+        coverageMinutes(firstBuckets, data.bucketMinutes(), sourceMinutes, queryStart))
       : emptyDataChart();
     final ChartData meanMaxMean = queryData ? derivedChartData(data, false) : emptyDataChart();
     final ChartData meanMaxMax = queryData ? derivedChartData(data, true) : emptyDataChart();
@@ -837,12 +838,11 @@ public class UIQueryTotalController {
     return buckets.isEmpty() ? Instant.MIN : buckets.getLast().eventTime().minus(Duration.ofMinutes(data.windowMinutes()));
   }
 
-  static @Nullable Long millisPerMinute(MetricTimeBucket bucket, long bucketMinutes, long sourceMinutes, Instant windowStart) {
-    final long minutes = bucketCoverageMinutes(bucket.eventTime(), bucketMinutes, sourceMinutes, windowStart);
-    return minutes == 0 ? null : bucket.total() / (minutes * 1000);
+  private static List<Long> coverageMinutes(List<MetricTimeBucket> buckets, long bucketMinutes, long sourceMinutes, Instant start) {
+    return buckets.stream().map(b -> bucketCoverageMinutes(b.eventTime(), bucketMinutes, sourceMinutes, start)).toList();
   }
 
-  private static long bucketCoverageMinutes(Instant end, long bucketMinutes, long sourceMinutes, Instant windowStart) {
+  static long bucketCoverageMinutes(Instant end, long bucketMinutes, long sourceMinutes, Instant windowStart) {
     final long displayStep = bucketMinutes * 60;
     final long displayStart = Math.floorDiv(end.minusNanos(1).getEpochSecond(), displayStep) * displayStep;
     final long start = Math.max(displayStart, windowStart.getEpochSecond());
@@ -883,7 +883,7 @@ public class UIQueryTotalController {
           case "mean" -> bucket.count() == 0L ? null : (bucket.total() / bucket.count()) / 1000L;
           case "max" -> bucket.count() == 0L ? null : bucket.max() / 1000L;
           case "count", "countRate" -> bucket.count();
-          default -> millisPerMinute(bucket, data.bucketMinutes(), sourceMinutes, windowStart);
+          default -> bucket.total();
         };
       }).toList();
       final String color = httpStatusColors
@@ -891,9 +891,8 @@ public class UIQueryTotalController {
         : Palette.colorFor(colorIndex++);
       datasets.add(new ChartData.ChartDataset(series.group(), values, color));
     }
-    final List<Long> coveredMinutes = "countRate".equals(mode) ? firstBuckets.stream()
-      .map(bucket -> bucketCoverageMinutes(bucket.eventTime(), data.bucketMinutes(), sourceMinutes, windowStart))
-      .toList() : List.of();
+    final List<Long> coveredMinutes = "total".equals(mode) || "countRate".equals(mode)
+      ? coverageMinutes(firstBuckets, data.bucketMinutes(), sourceMinutes, windowStart) : List.of();
     return new ChartData(labels, timestamps, datasets, data.bucketMinutes(), coveredMinutes);
   }
 

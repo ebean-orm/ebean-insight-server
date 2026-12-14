@@ -100,6 +100,15 @@ window.DashboardCharts = (function () {
     });
   }
 
+  function timerRateChart(data) {
+    const datasets = data.datasets.map(dataset => ({
+      ...dataset,
+      data: dataset.data.map((micros, i) =>
+        micros !== null && data.coveredMinutes[i] > 0 ? micros / (1000 * data.coveredMinutes[i]) : null)
+    }));
+    return localize({...data, datasets});
+  }
+
   function minutesOfDay(label) {
     const [hh, mm] = timeOnly(label).split(':');
     return Number(hh) * 60 + Number(mm);
@@ -147,7 +156,7 @@ window.DashboardCharts = (function () {
 
   function detailedDuration(value) {
     if (value < 1000) {
-      return Math.round(value) + ' ms';
+      return compactDuration(value, 'ms');
     }
     if (value < 60000) {
       return compactDuration(value, 's');
@@ -599,7 +608,7 @@ window.DashboardCharts = (function () {
 
   return {
     timeOnly, minutesOfDay, pickIntervalMinutes, buildXScale, tooltipOptions, htmlTooltip,
-    hideHtmlTooltip, localize, emptyDataForRange, countsPerMinute,
+    hideHtmlTooltip, localize, emptyDataForRange, countsPerMinute, timerRateChart,
     pointerOnHover, durationUnitFor, compactDuration, detailedDuration,
     durationValue, attachRangeSelection, selectionBounds,
     themeColors, applyTheme, crosshair, setSharedCrosshairTimestamp, renderSeriesLegend,

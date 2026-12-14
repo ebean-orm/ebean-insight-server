@@ -59,7 +59,7 @@
     return;
   }
 
-  let total = window.DashboardCharts.localize(JSON.parse(totalElement.textContent));
+  let total = window.DashboardCharts.timerRateChart(JSON.parse(totalElement.textContent));
   let mean = window.DashboardCharts.localize(JSON.parse(meanElement.textContent));
   let max = window.DashboardCharts.localize(JSON.parse(maxElement.textContent));
   let count = window.DashboardCharts.localize(JSON.parse(countElement.textContent));
@@ -433,7 +433,7 @@
     const nextMean = data[config.dataPrefix + 'Mean'];
     const nextMax = data[config.dataPrefix + 'Max'];
     const nextCount = data[config.dataPrefix + 'Count'];
-    total = window.DashboardCharts.localize(emptyTimerData
+    total = window.DashboardCharts.timerRateChart(emptyTimerData
       ? window.DashboardCharts.emptyDataForRange(total, data.timeRange) : nextData);
     mean = window.DashboardCharts.localize(emptyTimerData
       ? window.DashboardCharts.emptyDataForRange(mean, data.timeRange) : nextMean);

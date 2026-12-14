@@ -983,7 +983,7 @@ public final class V1QueryService {
       return emptyMetricSeriesTablePage(page, pageSize);
     }
 
-    final String table = timeseriesTableFor(window.minutes());
+    final String table = topTimeseriesTableFor(window.minutes());
     final String sortExpression = switch (sortKey) {
       case "label" -> "display_label";
       case "count", "rate" -> "exec_count";
@@ -2947,11 +2947,6 @@ public final class V1QueryService {
   /** Duration represented by one source row in a grouped timer chart. */
   public static long topTimeseriesSourceMinutes(long windowMinutes) {
     return bucketMinutesFor(topTimeseriesTableFor(windowMinutes));
-  }
-
-  /** Duration represented by one source row in the dashboard series table. */
-  public static long seriesTableSourceMinutes(long windowMinutes) {
-    return bucketMinutesFor(timeseriesTableFor(windowMinutes));
   }
 
   /** Gauge rollup table covering the window (parallels {@link #timedTableFor(long)}). */
