@@ -227,7 +227,11 @@ public class UIMetricDetailController {
     if (micros == null) {
       return "0";
     }
-    final String formatted = String.format(Locale.US, "%,.3f", micros / 1000.0);
+    return formatMillis(micros / 1000.0);
+  }
+
+  static String formatMillis(double millis) {
+    final String formatted = String.format(Locale.US, "%,.3f", millis);
     int end = formatted.length();
     while (end > 0 && formatted.charAt(end - 1) == '0') {
       end--;

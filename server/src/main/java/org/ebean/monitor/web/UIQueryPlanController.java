@@ -78,7 +78,7 @@ public class UIQueryPlanController {
     final List<SiblingRow> siblings = siblingSummaries.stream()
       .map(s -> new SiblingRow(s.id(), UIQueryTotalController.queryPlanUrl(s.id(), returnEnv, rangeKey, from, to, timezone),
         CAPTURED_FORMAT.format(s.whenCaptured()), formatMs(s.queryTimeMicros()), s.id() == id,
-        s.id() == id ? context.shapeChanged() : Boolean.TRUE.equals(s.shapeChanged())))
+        Boolean.TRUE.equals(s.shapeChanged())))
       .toList();
 
     return new QueryPlanView(breadcrumb, plan.id(), appName, plan.envName(), plan.label(), plan.hash(),

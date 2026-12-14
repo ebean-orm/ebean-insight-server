@@ -446,14 +446,14 @@ public class UIQueryTotalController {
       }
       datasets.add(new ChartData.ChartDataset(s.group(), valuesMicros, color));
 
-      final long totalMs = s.totalMicros() / 1000L;
-      final long avgMs = execCount == 0L ? 0L : totalMs / execCount;
+      final double totalMs = s.totalMicros() / 1000.0;
+      final double avgMs = execCount == 0L ? 0.0 : totalMs / execCount;
       totalExecutions += execCount;
       totalMicros += s.totalMicros();
       final String detailUrl = s.other() ? null
         : metricDetailUrl(selectedApp, selectedEnv, range.key(), s.group(), from, to, timezone);
-      legend.add(new LegendData(color, s.group(), formatNum(totalMs), formatNum(execCount),
-        formatNum(avgMs), perSecond(execCount, coveredSeconds), formatNum(s.hashCount()),
+      legend.add(new LegendData(color, s.group(), UIMetricDetailController.formatMillis(totalMs), formatNum(execCount),
+        UIMetricDetailController.formatMillis(avgMs), perSecond(execCount, coveredSeconds), formatNum(s.hashCount()),
         s.other(), detailUrl));
     }
 

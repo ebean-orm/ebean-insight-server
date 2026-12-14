@@ -44,8 +44,6 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -2613,19 +2611,23 @@ public final class V1QueryService {
 
   public record PlanContext(String appName, boolean shapeChanged) {}
 
+  private static final String SHAPE_CHANGED = """
+    p.plan_shape_hash <> (
+      select prev.plan_shape_hash from ebean_insight.query_plan prev
+      where prev.app_id = p.app_id and prev.env_id = p.env_id and prev.hash = p.hash
+        and prev.plan_shape_hash is not null
+        and (prev.when_captured, prev.id) < (p.when_captured, p.id)
+      order by prev.when_captured desc, prev.id desc limit 1
+    )
+    """;
+
   /** Resolve the owning app and compare this capture with its previous known shape. */
   public PlanContext getPlanContext(long planId) {
     return DB.sqlQuery("""
-      select a.name, p.plan_shape_hash <> (
-        select prev.plan_shape_hash from ebean_insight.query_plan prev
-        where prev.app_id = p.app_id and prev.env_id = p.env_id and prev.hash = p.hash
-          and prev.plan_shape_hash is not null
-          and (prev.when_captured, prev.id) < (p.when_captured, p.id)
-        order by prev.when_captured desc, prev.id desc limit 1
-      ) as changed
+      select a.name, %s as changed
       from ebean_insight.query_plan p join ebean_insight.app a on a.id = p.app_id
       where p.id = :id
-      """)
+      """.formatted(SHAPE_CHANGED))
       .setParameter("id", planId)
       .mapTo((rs, _) -> new PlanContext(rs.getString("name"), rs.getBoolean("changed")))
       .findOneOrEmpty()
@@ -2826,7 +2828,7 @@ public final class V1QueryService {
   }
 
   /**
-   * Determine which plans are shape "change points" within their (env, hash) series.
+   * Determine change points against the full (app, env, hash) history, not just the listed plans.
    *
    * <p>A change point is a capture whose non-null planShapeHash differs from the most
    * recent earlier non-null planShapeHash in the same series. The earliest captured
@@ -2835,31 +2837,15 @@ public final class V1QueryService {
    * forward).
    */
   static Set<Long> computeShapeChanges(List<DQueryPlan> plans) {
-    final Map<String, List<DQueryPlan>> series = new LinkedHashMap<>();
-    for (DQueryPlan p : plans) {
-      final String key = p.env().getName() + '\u0000' + p.hash();
-      series.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
+    if (plans.isEmpty()) {
+      return Set.of();
     }
-    final Comparator<DQueryPlan> asc = Comparator
-      .comparing(DQueryPlan::whenCaptured, Comparator.nullsLast(Comparator.naturalOrder()))
-      .thenComparingInt(DQueryPlan::getId);
-
-    final Set<Long> changed = new HashSet<>();
-    for (List<DQueryPlan> group : series.values()) {
-      group.sort(asc);
-      String last = null;
-      for (DQueryPlan p : group) {
-        final String shape = p.planShapeHash();
-        if (shape == null) {
-          continue;
-        }
-        if (last != null && !shape.equals(last)) {
-          changed.add((long) p.getId());
-        }
-        last = shape;
-      }
-    }
-    return changed;
+    return Set.copyOf(DB.sqlQuery("""
+      select p.id from ebean_insight.query_plan p where p.id in (:ids) and %s
+      """.formatted(SHAPE_CHANGED))
+      .setParameter("ids", plans.stream().map(DQueryPlan::getId).toList())
+      .mapTo((rs, _) -> rs.getLong(1))
+      .findList());
   }
 
   @Nullable
