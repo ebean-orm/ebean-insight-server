@@ -987,9 +987,6 @@
     let rankingData = window.DashboardCharts.localize(JSON.parse(rankingDataEl.textContent));
     const dataset = rankingData.datasets[0] || {label: 'Top', data: []};
     let durationUnit = window.DashboardCharts.durationUnitFor(Math.max(0, ...dataset.data));
-    const colorsByLabel = new Map(chartData.datasets.map(function (entry) {
-      return [entry.label, entry.backgroundColor];
-    }));
     const rankingElementsAtEvent = function (chart, event, elements) {
       if (elements.length) {
         return elements;
@@ -1091,7 +1088,8 @@
             });
             const seriesActive = hasHiddenSeries && visible.get(rankingData.labels[index]);
             if (rankingHoverLabel === rankingData.labels[index] || seriesActive) {
-              context.fillStyle = colorsByLabel.get(rankingData.labels[index]) || colors.text;
+              const series = chartData.datasets.find(entry => entry.label === rankingData.labels[index]);
+              context.fillStyle = series?.backgroundColor || colors.text;
               const markerSize = 14;
               context.fillRect(
                 valueX - context.measureText(value).width - markerSize - 4,
@@ -1374,17 +1372,14 @@
       }
     });
     updatePrimaryLegends(data.legend || []);
+    selectedRange = selectionFromUrl();
+    updateSelectionStatus();
     updateMainChart();
     updateMeanMaxChart();
     if (rankingCharts.length >= 2) {
       document.getElementById('query-ranking-grid').hidden = !data.showTopRankings;
       rankingCharts[0].update(data.topByTime);
       rankingCharts[1].update(data.topByMean);
-    }
-    if (selectedRange && chartData.labels.length > 0) {
-      selectedRange.end = Math.min(selectedRange.end, chartData.labels.length - 1);
-      selectedRange.start = Math.min(selectedRange.start, selectedRange.end);
-      updateSelectionStatus();
     }
     window.dispatchEvent(new CustomEvent('insight-top-data', {detail: data}));
   };
