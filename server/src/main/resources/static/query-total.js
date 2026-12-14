@@ -19,6 +19,8 @@
   const autoRefreshStorageKey = 'insight.ux.top.autoRefresh';
   let autoRefreshTimer = null;
   let autoRefreshRemaining = 60;
+  let zoomDialog = null;
+  let reloadOnZoomClose = false;
 
   let onPollData = function (data) {
     if (data.hasData) {
@@ -89,6 +91,7 @@
   };
 
   const stopAutoRefresh = function () {
+    reloadOnZoomClose = false;
     autoRefreshRequest?.abort();
     autoRefreshRequest = null;
     if (autoRefreshStatus) {
@@ -235,7 +238,7 @@
 
   const zoomButtons = document.querySelectorAll('.chart-expand-btn');
   if (zoomButtons.length && !zoomParam) {
-    const zoomDialog = document.createElement('dialog');
+    zoomDialog = document.createElement('dialog');
     zoomDialog.className = 'chart-zoom-dialog';
     zoomDialog.innerHTML = '<div class="chart-zoom-header">'
       + '<div class="chart-zoom-controls">'
@@ -352,12 +355,19 @@
     });
     zoomDialog.querySelector('.chart-zoom-close').addEventListener('click', function () {
       zoomDialog.close();
-      frame.removeAttribute('src');
     });
     zoomDialog.addEventListener('click', function (event) {
       if (event.target === zoomDialog) {
         zoomDialog.close();
+      }
+    });
+    zoomDialog.addEventListener('close', function () {
+      if (!zoomDialog.open) {
         frame.removeAttribute('src');
+        if (reloadOnZoomClose) {
+          reloadOnZoomClose = false;
+          window.location.reload();
+        }
       }
     });
     zoomDialog.querySelector('.chart-zoom-range-prev').addEventListener('click', function () {
@@ -1464,9 +1474,14 @@
   };
   onPollData = function (data) {
     if (!data.hasData || Object.entries(renderedSections).some(([key, shown]) => shown !== data[key])) {
-      window.location.reload();
+      if (zoomDialog?.open) {
+        reloadOnZoomClose = true;
+      } else {
+        window.location.reload();
+      }
       return;
     }
+    reloadOnZoomClose = false;
     applyPolledData(data);
   };
 
