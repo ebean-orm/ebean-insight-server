@@ -256,9 +256,8 @@ public class UIQueryTotalController {
         searchParam, sort, descending, page, SERIES_TABLE_PAGE_SIZE)
       : service.getMetricSeriesTable(selectedApp, metricName, env, request.from(), request.to(),
         searchParam, sort, descending, page, SERIES_TABLE_PAGE_SIZE);
-    final double elapsedSeconds = request.from() == null
-      ? request.windowMinutes() * 60d
-      : Duration.between(request.from(), request.to()).toMillis() / 1000d;
+    final long elapsedSeconds = windowCoverageSeconds(request.from(), request.to(), request.windowMinutes(),
+      V1QueryService.seriesTableSourceMinutes(request.windowMinutes()));
     final List<SeriesTableRow> rows = result.rows().stream()
       .map(row -> toSeriesTableRow(row, family, request))
       .toList();
@@ -461,13 +460,11 @@ public class UIQueryTotalController {
     final List<LegendData> legend = new ArrayList<>(series.size());
     long totalExecutions = 0L;
     long totalMicros = 0L;
-    final double elapsedSeconds = from == null
-      ? windowMinutes * 60d
-      : Duration.between(from, to).toMillis() / 1000d;
+    final long sourceMinutes = V1QueryService.topTimeseriesSourceMinutes(windowMinutes);
+    final long coveredSeconds = windowCoverageSeconds(from, to, windowMinutes, sourceMinutes);
 
     int colorIndex = 0;
     final Instant queryStart = chartWindowStart(data, firstBuckets, from);
-    final long sourceMinutes = V1QueryService.topTimeseriesSourceMinutes(data.windowMinutes());
     for (MetricTimeseriesTopSeries s : series) {
       final String color = s.other() ? Palette.OTHER_COLOR : Palette.colorFor(colorIndex++);
 
@@ -476,8 +473,7 @@ public class UIQueryTotalController {
       final List<MetricTimeBucket> buckets = s.buckets();
       for (int i = 0; i < bucketCount; i++) {
         final MetricTimeBucket bucket = buckets.get(i);
-        final long ms = millisPerMinute(bucket, data.bucketMinutes(), sourceMinutes, queryStart);
-        valuesMs.add(ms);
+        valuesMs.add(millisPerMinute(bucket, data.bucketMinutes(), sourceMinutes, queryStart));
         execCount += bucket.count();
       }
       datasets.add(new ChartData.ChartDataset(s.group(), valuesMs, color));
@@ -489,7 +485,7 @@ public class UIQueryTotalController {
       final String detailUrl = s.other() ? null
         : metricDetailUrl(selectedApp, selectedEnv, range.key(), s.group(), from, to, timezone);
       legend.add(new LegendData(color, s.group(), formatNum(totalMs), formatNum(execCount),
-        formatRate(execCount / elapsedSeconds), formatNum(avgMs), formatNum(s.hashCount()),
+        formatNum(avgMs), perSecond(execCount, coveredSeconds), formatNum(s.hashCount()),
         s.other(), detailUrl));
     }
 
@@ -525,10 +521,10 @@ public class UIQueryTotalController {
       .mapToLong(s -> s.buckets().stream().mapToLong(MetricTimeBucket::count).sum()).sum();
     final long webApiMicros = webApiData.series().stream()
       .mapToLong(MetricTimeseriesTopSeries::totalMicros).sum();
-    final String queryRate = formatRate(totalExecutions / elapsedSeconds);
-    final String webApiRate = formatRate(webApiExecutions / elapsedSeconds);
-    final String queryLoad = formatRate(totalMicros / 1_000_000d / elapsedSeconds);
-    final String webApiLoad = formatRate(webApiMicros / 1_000_000d / elapsedSeconds);
+    final String queryRate = perSecond(totalExecutions, coveredSeconds);
+    final String webApiRate = perSecond(webApiExecutions, coveredSeconds);
+    final String queryLoad = perSecond(totalMicros / 1_000_000d, coveredSeconds);
+    final String webApiLoad = perSecond(webApiMicros / 1_000_000d, coveredSeconds);
     final ChartData httpRoute = httpServerDashboard
       ? timerChartData(httpRouteData, "total", false, from) : emptyDataChart();
     final ChartData httpRouteMean = httpServerDashboard
@@ -559,11 +555,11 @@ public class UIQueryTotalController {
     final long httpServer5xxExecutions = metricCount(httpStatusClassData, "5xx");
     final long httpRouteMicros = httpRouteData.series().stream()
       .mapToLong(MetricTimeseriesTopSeries::totalMicros).sum();
-    final String httpRouteRate = formatRate(httpRouteExecutions / elapsedSeconds);
-    final String httpRouteLoad = formatRate(httpRouteMicros / 1_000_000d / elapsedSeconds);
-    final String http2xxRate = formatRate(http2xxExecutions / elapsedSeconds);
-    final String http4xxRate = formatRate(http4xxExecutions / elapsedSeconds);
-    final String httpServer5xxRate = formatRate(httpServer5xxExecutions / elapsedSeconds);
+    final String httpRouteRate = perSecond(httpRouteExecutions, coveredSeconds);
+    final String httpRouteLoad = perSecond(httpRouteMicros / 1_000_000d, coveredSeconds);
+    final String http2xxRate = perSecond(http2xxExecutions, coveredSeconds);
+    final String http4xxRate = perSecond(http4xxExecutions, coveredSeconds);
+    final String httpServer5xxRate = perSecond(httpServer5xxExecutions, coveredSeconds);
     final String httpServer5xxPercent = formatRate(httpStatusExecutions == 0L
       ? 0d : 100d * httpServer5xxExecutions / httpStatusExecutions);
     final ChartData dml = dmlDashboard ? timerChartData(dmlData, "total", false, from) : emptyDataChart();
@@ -576,8 +572,8 @@ public class UIQueryTotalController {
       .mapToLong(s -> s.buckets().stream().mapToLong(MetricTimeBucket::count).sum()).sum();
     final long dmlMicros = dmlData.series().stream()
       .mapToLong(MetricTimeseriesTopSeries::totalMicros).sum();
-    final String dmlRate = formatRate(dmlExecutions / elapsedSeconds);
-    final String dmlLoad = formatRate(dmlMicros / 1_000_000d / elapsedSeconds);
+    final String dmlRate = perSecond(dmlExecutions, coveredSeconds);
+    final String dmlLoad = perSecond(dmlMicros / 1_000_000d, coveredSeconds);
     final ChartData appComponent = appComponentDashboard
       ? timerChartData(appComponentData, "total", false, from) : emptyDataChart();
     final ChartData appComponentMean = appComponentDashboard
@@ -592,8 +588,8 @@ public class UIQueryTotalController {
       .mapToLong(s -> s.buckets().stream().mapToLong(MetricTimeBucket::count).sum()).sum();
     final long appComponentMicros = appComponentData.series().stream()
       .mapToLong(MetricTimeseriesTopSeries::totalMicros).sum();
-    final String appComponentRate = formatRate(appComponentExecutions / elapsedSeconds);
-    final String appComponentLoad = formatRate(appComponentMicros / 1_000_000d / elapsedSeconds);
+    final String appComponentRate = perSecond(appComponentExecutions, coveredSeconds);
+    final String appComponentLoad = perSecond(appComponentMicros / 1_000_000d, coveredSeconds);
     final ChartData jvmMemory = jvmDashboard
       ? jvmMemoryChartData(jvmRssData, jvmHeapData)
       : emptyDataChart();
@@ -840,15 +836,25 @@ public class UIQueryTotalController {
     return buckets.isEmpty() ? Instant.MIN : buckets.getLast().eventTime().minus(Duration.ofMinutes(data.windowMinutes()));
   }
 
-  static long millisPerMinute(MetricTimeBucket bucket, long bucketMinutes, long sourceMinutes, Instant windowStart) {
+  static @Nullable Long millisPerMinute(MetricTimeBucket bucket, long bucketMinutes, long sourceMinutes, Instant windowStart) {
     final Instant end = bucket.eventTime();
     final long displayStep = bucketMinutes * 60;
-    final long sourceStep = sourceMinutes * 60;
     final long displayStart = Math.floorDiv(end.minusNanos(1).getEpochSecond(), displayStep) * displayStep;
-    // Count source interval ends in (start, end], just as the rollup query does.
     final long start = Math.max(displayStart, windowStart.getEpochSecond());
-    final long intervals = Math.floorDiv(end.getEpochSecond(), sourceStep) - Math.floorDiv(start, sourceStep);
-    return intervals == 0 ? 0 : bucket.total() / (intervals * sourceMinutes * 1000);
+    final long minutes = coveredSeconds(start, end.getEpochSecond(), sourceMinutes) / 60;
+    return minutes == 0 ? null : bucket.total() / (minutes * 1000);
+  }
+
+  private static long windowCoverageSeconds(@Nullable Instant from, @Nullable Instant to, long windowMinutes,
+                                            long sourceMinutes) {
+    // Preset windows are whole multiples of their source interval.
+    return from == null ? windowMinutes * 60 : coveredSeconds(from.getEpochSecond(), to.getEpochSecond(), sourceMinutes);
+  }
+
+  private static long coveredSeconds(long start, long end, long sourceMinutes) {
+    // Count source interval ends in (start, end], just as the rollup query does.
+    final long step = sourceMinutes * 60;
+    return (Math.floorDiv(end, step) - Math.floorDiv(start, step)) * step;
   }
 
   private ChartData timerChartData(MetricTimeseriesTop data, String mode, boolean httpStatusColors,
@@ -1270,6 +1276,10 @@ public class UIQueryTotalController {
 
   private static String formatRate(double value) {
     return String.format(Locale.US, "%,.2f", value);
+  }
+
+  private static String perSecond(double total, long coveredSeconds) {
+    return coveredSeconds == 0 ? "-" : formatRate(total / coveredSeconds);
   }
 
 }

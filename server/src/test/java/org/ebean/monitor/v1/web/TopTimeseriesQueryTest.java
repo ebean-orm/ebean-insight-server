@@ -120,6 +120,21 @@ class TopTimeseriesQueryTest {
   }
 
   @Test
+  void dashboardRatesUseTheWholeRollupForAOneSecondSelection() {
+    final String app = "rate-" + System.nanoTime();
+    seedMinute(app, ENV, eventMinute, """
+      {"name":"ebean.query","tags":"kind:orm,label:X","count":60,"total":420000,"mean":7000,"max":7000,"hash":"ratehash000000000000000000000001"}
+      """);
+    awaitTimedEntries(app, "ebean.query", 1);
+    new Rollup(database, eventMinute).rollup();
+    final String params = "?app=" + app + "&env=" + ENV + "&from=" + eventMinute.minusSeconds(1) + "&to=" + eventMinute;
+    final var dashboard = httpClient.request().path("ux/top/data" + params).GET().asString();
+    assertThat(dashboard.body()).contains("\"queryRate\":\"1.00\"", "\"rate\":\"1.00\"", "\"avgMs\":\"7\"");
+    final var table = httpClient.request().path("ux/top/table" + params).GET().asString();
+    assertThat(table.body()).contains("\"elapsedSeconds\":60");
+  }
+
+  @Test
   @Order(2)
   void orderByValue_isRejected() {
     final MetricsApi metrics = httpClient.create(MetricsApi.class);

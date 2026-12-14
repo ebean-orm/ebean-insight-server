@@ -2949,6 +2949,11 @@ public final class V1QueryService {
     return bucketMinutesFor(topTimeseriesTableFor(windowMinutes));
   }
 
+  /** Duration represented by one source row in the dashboard series table. */
+  public static long seriesTableSourceMinutes(long windowMinutes) {
+    return bucketMinutesFor(timeseriesTableFor(windowMinutes));
+  }
+
   /** Gauge rollup table covering the window (parallels {@link #timedTableFor(long)}). */
   static String gaugeTableFor(long windowMinutes) {
     if (windowMinutes <= TS_MAX_BUCKETS) {

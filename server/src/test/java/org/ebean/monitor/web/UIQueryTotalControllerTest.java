@@ -80,6 +80,8 @@ class UIQueryTotalControllerTest {
     assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(19800), 1, 60_000L),
       120, 60, from)).isEqualTo(1);
     assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(16200), 0, 0L),
+      120, 60, from)).isNull();
+    assertThat(UIQueryTotalController.millisPerMinute(bucket(Instant.EPOCH.plusSeconds(18000), 0, 0L),
       120, 60, from)).isZero();
   }
 
