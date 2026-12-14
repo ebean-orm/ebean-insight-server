@@ -221,6 +221,34 @@ class TopTimeseriesQueryTest {
   }
 
   @Test
+  void hashPageUsesMinuteRowsWithinTheSelectedWindow() {
+    final String app = APP + "-hash-page-" + System.nanoTime();
+    final Instant to = eventMinute.truncatedTo(ChronoUnit.HOURS).minus(1, ChronoUnit.HOURS).plus(7, ChronoUnit.MINUTES);
+    final Instant from = to.minus(4, ChronoUnit.HOURS);
+    final String metric = """
+      {"name":"ebean.query","tags":"label:Order.find","hash":"detailHash","count":1,"total":%d,"mean":%d,"max":%d}
+      """;
+    seedMinute(app, ENV, from, metric.formatted(9000, 9000, 9000));
+    seedMinute(app, ENV, to, metric.formatted(2000, 2000, 2000));
+    seedMinute(app, ENV, to.plusSeconds(60), metric.formatted(6000, 6000, 6000));
+    awaitTimedEntries(app, "ebean.query", 3);
+    for (Instant minute : List.of(from, to, to.plusSeconds(60))) {
+      new Rollup(database, minute).rollup();
+    }
+
+    final String path = "ux/query-hash?app=" + app + "&env=" + ENV + "&hash=detailHash";
+    final var historical = httpClient.request().path(path + "&from=" + from + "&to=" + to).GET().asString();
+    assertThat(historical.statusCode()).isEqualTo(200);
+    assertThat(historical.body()).contains("<small>Count</small><p>1</p>", "<small>Total</small><p>2 ms</p>",
+      "<small>Mean</small><p>2 ms</p>", "<small>Max</small><p>2 ms</p>");
+
+    final var preset = httpClient.request().path(path + "&range=4h").GET().asString();
+    assertThat(preset.statusCode()).isEqualTo(200);
+    assertThat(preset.body()).contains("<small>Count</small><p>2</p>", "<small>Total</small><p>8 ms</p>",
+      "<small>Mean</small><p>4 ms</p>", "<small>Max</small><p>6 ms</p>");
+  }
+
+  @Test
   void metricDetailIncludesHashBreakdownAndFamilyBeforeTheTenMinuteRollup() {
     final String app = APP + "-detail-" + System.nanoTime();
     final Instant to = eventMinute.truncatedTo(ChronoUnit.HOURS).minus(1, ChronoUnit.HOURS).plus(7, ChronoUnit.MINUTES);

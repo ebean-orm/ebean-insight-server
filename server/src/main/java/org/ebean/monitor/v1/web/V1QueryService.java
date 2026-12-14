@@ -332,18 +332,19 @@ public final class V1QueryService {
                                                    @Nullable Long sinceHours,
                                                    @Nullable String env) {
     final TimeWindow window = TimeWindow.of(sinceMinutes, sinceHours, DEFAULT_TOP_WINDOW_MINUTES);
-    return getMetricStatsByHash(appName, hash, env, window);
+    return getMetricStatsByHash(appName, hash, env, window, timedTableFor(window.minutes()));
   }
 
-  /** Metric statistics for a hash over an absolute time window. */
+  /** Hash drill-down statistics from the same timer rollup as the metric-detail breakdown. */
   public List<AppMetricStats> getMetricStatsByHash(String appName, String hash,
                                                    @Nullable String env,
                                                    Instant from, Instant to) {
-    return getMetricStatsByHash(appName, hash, env, TimeWindow.between(from, to));
+    final TimeWindow window = TimeWindow.between(from, to);
+    return getMetricStatsByHash(appName, hash, env, window, topTimeseriesTableFor(window.minutes()));
   }
 
   private List<AppMetricStats> getMetricStatsByHash(String appName, String hash,
-                                                    @Nullable String env, TimeWindow window) {
+                                                    @Nullable String env, TimeWindow window, String table) {
     final DApp app = findApp(appName);
     if (app == null || hash == null || hash.isBlank()) {
       return List.of();
@@ -360,7 +361,6 @@ public final class V1QueryService {
       return List.of();
     }
     final long minutes = window.minutes();
-    final String table = timedTableFor(minutes);
     final SqlQuery query = DB.sqlQuery(("""
         select
           coalesce(sum(t.count), 0) as count,
@@ -369,11 +369,13 @@ public final class V1QueryService {
         from %s t
         where t.metric_id = :metricId
           and t.event_time > :from
+          and t.event_time <= :to
         """
       + (envId == null ? "" : "  and t.env_id = :envId\n")).formatted(table))
       .setLabel("getMetricStatsByHash")
       .setParameter("metricId", metric.getId())
-      .setParameter("from", window.from());
+      .setParameter("from", window.from())
+      .setParameter("to", window.to());
     if (envId != null) {
       query.setParameter("envId", envId);
     }

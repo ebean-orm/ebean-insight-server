@@ -61,9 +61,9 @@ public class UIQueryHashController {
       .orElseThrow(() -> new NotFoundException("No metric for hash " + hash));
     final String label = labelParam == null || labelParam.isBlank() ? metric.label() : labelParam;
     final String detailUrl = UIQueryTotalController.metricDetailUrl(app, envParam, range, label, from, to);
-    final List<AppMetricStats> stats = from == null
-      ? service.getMetricStatsByHash(app, hash, rangeMinutes(range), null, env)
-      : service.getMetricStatsByHash(app, hash, env, from, to);
+    final Instant statsTo = to == null ? Instant.now() : to;
+    final Instant statsFrom = from == null ? statsTo.minusSeconds(rangeMinutes(range) * 60) : from;
+    final List<AppMetricStats> stats = service.getMetricStatsByHash(app, hash, env, statsFrom, statsTo);
     final AppMetricStats stat = stats.isEmpty() ? null : stats.getFirst();
     final List<PlanRow> plans = service.listPlans(app, env, label, hash,
         null, null, null, null, PLANS_LIMIT).stream()
