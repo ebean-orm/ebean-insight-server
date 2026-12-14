@@ -12,12 +12,12 @@
         </label>
         <button type="submit" class="custom-range-apply">Apply</button>
       </div>
-      <select name="env" aria-label="Environment" onchange="this.form.submit()">
+      <select name="env" aria-label="Environment" onchange="this.form.requestSubmit()">
         {{#envs}}
           <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
         {{/envs}}
       </select>
-      <select name="range" aria-label="Time range" onchange="this.form.submit()">
+      <select name="range" aria-label="Time range" onchange="this.form.requestSubmit()">
         {{#ranges}}
           <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
         {{/ranges}}
@@ -244,7 +244,7 @@
     <script type="application/json" id="max-chart-data">{{{maxChartDataJson}}}</script>
     <script type="application/json" id="count-chart-data">{{{countChartDataJson}}}</script>
     <script src="/static/vendor/chart.umd.min.js"></script>
-    <script src="/static/dashboard-charts.js?v=27"></script>
-    <script src="/static/metric-detail.js?v=11"></script>
+    <script src="/static/dashboard-charts.js?v=28"></script>
+    <script src="/static/metric-detail.js?v=12"></script>
   {{/body}}
 {{/fragments/layout}}

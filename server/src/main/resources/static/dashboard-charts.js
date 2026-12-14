@@ -601,6 +601,52 @@ window.DashboardCharts = (function () {
     });
   }
 
+  function bindCustomRange(form) {
+    const range = form?.elements.namedItem('range');
+    if (range?.value !== 'custom') {
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const bounds = ['from', 'to'].map(function (name) {
+      const input = form.querySelector('#custom-range-' + name);
+      const original = params.get(name);
+      const date = new Date(original || '');
+      if (Number.isFinite(date.getTime())) {
+        input.value = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      }
+      const displayed = input.value;
+      return function () {
+        return input.value === displayed ? original : new Date(input.value).toISOString();
+      };
+    });
+    form.querySelector('#custom-range-controls').hidden = false;
+    form.addEventListener('submit', function (event) {
+      form.querySelectorAll('.custom-range-bound').forEach(input => input.remove());
+      if (range.value !== 'custom') {
+        return;
+      }
+      if (!form.querySelector('#custom-range-from').value || !form.querySelector('#custom-range-to').value) {
+        event.preventDefault();
+        window.alert('Enter both a custom range start and end.');
+        return;
+      }
+      const [from, to] = bounds.map(read => read());
+      if (!(Date.parse(from) < Date.parse(to))) {
+        event.preventDefault();
+        window.alert('The custom range start must be before the end.');
+        return;
+      }
+      for (const [name, value] of Object.entries({from, to})) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.className = 'custom-range-bound';
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+      }
+    });
+  }
+
   function setRangeSelection(chart, start, end) {
     if (!chart) {
       return;
@@ -627,7 +673,7 @@ window.DashboardCharts = (function () {
     timeOnly, minutesOfDay, pickIntervalMinutes, buildXScale, tooltipOptions, htmlTooltip,
     hideHtmlTooltip, localize, emptyDataForRange, countsPerMinute, timerRateChart,
     pointerOnHover, durationUnitFor, compactDuration, detailedDuration,
-    durationValue, rankingMillis, attachRangeSelection, selectionBounds, selectionRangeText,
+    durationValue, rankingMillis, attachRangeSelection, bindCustomRange, selectionBounds, selectionRangeText,
     themeColors, applyTheme, crosshair, setSharedCrosshairTimestamp, renderSeriesLegend,
     appendSeriesLegendLabel, renderSeriesLegendLabelToggle
   };

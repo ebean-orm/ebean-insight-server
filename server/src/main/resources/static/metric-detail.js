@@ -542,50 +542,8 @@
   };
 
   const filterForm = document.querySelector('.header-filters');
-  const rangeSelect = filterForm ? filterForm.querySelector('select[name="range"]') : null;
-  if (filterForm && rangeSelect) {
-    const customControls = document.getElementById('custom-range-controls');
-    const customFrom = document.getElementById('custom-range-from');
-    const customTo = document.getElementById('custom-range-to');
-    const current = new URLSearchParams(window.location.search);
-    const localDateTimeValue = function (value) {
-      const date = new Date(value);
-      const offset = date.getTimezoneOffset() * 60 * 1000;
-      return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-    };
-    if (customControls && customFrom && customTo && rangeSelect.value === 'custom') {
-      customControls.hidden = false;
-      customFrom.value = current.get('from') ? localDateTimeValue(current.get('from')) : '';
-      customTo.value = current.get('to') ? localDateTimeValue(current.get('to')) : '';
-    }
-    filterForm.addEventListener('submit', function (event) {
-      filterForm.querySelectorAll('.custom-range-bound').forEach(function (input) {
-        input.remove();
-      });
-      if (rangeSelect.value !== 'custom') {
-        return;
-      }
-      if (!customFrom || !customTo || !customFrom.value || !customTo.value) {
-        event.preventDefault();
-        window.alert('Enter both a custom range start and end.');
-        return;
-      }
-      const from = new Date(customFrom.value);
-      const to = new Date(customTo.value);
-      if (!(from < to)) {
-        event.preventDefault();
-        window.alert('The custom range start must be before the end.');
-        return;
-      }
-      ['from', 'to'].forEach(function (name) {
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = name;
-        input.value = (name === 'from' ? from : to).toISOString();
-        input.className = 'custom-range-bound';
-        filterForm.appendChild(input);
-      });
-    });
+  if (filterForm) {
+    window.DashboardCharts.bindCustomRange(filterForm);
     filterForm.addEventListener('submit', function () {
       filterForm.querySelectorAll('.chart-state-bound').forEach(function (input) {
         input.remove();
