@@ -201,7 +201,13 @@ window.DashboardCharts = (function () {
       afterBuildTicks: function (scale) {
         scale.ticks = scale.ticks.filter(function (tick) {
           const label = labels[tick.value];
-          return label !== undefined && minutesOfDay(label) % tickIntervalMinutes === 0;
+          if (label === undefined) {
+            return false;
+          }
+          if (tickIntervalMinutes === 1440) {
+            return tick.value === 0 || label.slice(0, 5) !== labels[tick.value - 1].slice(0, 5);
+          }
+          return minutesOfDay(label) % tickIntervalMinutes === 0;
         });
       },
       grid: {
