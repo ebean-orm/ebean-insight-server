@@ -490,7 +490,7 @@
 
   window.addEventListener('insight-top-data', function (event) {
     const data = event.detail;
-    if (!data.jvmDashboard || !data.jvmMemory || !data.jvmCpu
+    if (!data.jvmMemory || !data.jvmCpu
       || !data.jvmGcTime || !data.jvmGcCount) {
       return;
     }

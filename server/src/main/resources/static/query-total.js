@@ -375,10 +375,6 @@
     JSON.parse(document.getElementById('top-max-data').textContent));
   let countData = window.DashboardCharts.localize(
     JSON.parse(document.getElementById('top-count-data').textContent));
-  const queryDashboardHidden = document.querySelector('.top-primary-grid')?.hidden;
-  if ((!chartData.labels || chartData.labels.length === 0) && !queryDashboardHidden) {
-    return;
-  }
   chartData.timestamps = chartData.timestamps || [];
 
   const detailUrlFor = function (label) {
@@ -1443,7 +1439,22 @@
       });
   }
 
-  onPollData = applyPolledData;
+  const renderedSections = {
+    queryDashboard: !canvas.closest('.top-primary-grid').hidden,
+    httpServerDashboard: !!document.getElementById('http-server-summary'),
+    webApiDashboard: !!document.querySelector('[data-chart-id="web-api-total"]'),
+    appComponentDashboard: !!document.querySelector('[data-chart-id="component-total"]'),
+    dmlDashboard: !!document.querySelector('[data-chart-id="dml-total"]'),
+    datasourcePoolDashboard: !!document.querySelector('[data-chart-id="datasource-pool"]'),
+    jvmDashboard: !!document.querySelector('[data-chart-id="jvm-memory"]')
+  };
+  onPollData = function (data) {
+    if (!data.hasData || Object.entries(renderedSections).some(([key, shown]) => shown !== data[key])) {
+      window.location.reload();
+      return;
+    }
+    applyPolledData(data);
+  };
 
   window.addEventListener('insight-theme-change', function () {
     window.DashboardCharts.applyTheme();
