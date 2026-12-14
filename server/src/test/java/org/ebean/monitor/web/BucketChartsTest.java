@@ -38,7 +38,7 @@ class BucketChartsTest {
       Instant.parse("2026-08-14T00:01:00Z").toEpochMilli());
     assertThat(charts.count().datasets()).singleElement().satisfies(dataset -> {
       assertThat(dataset.label()).isEqualTo("a1b2c3");
-      assertThat(dataset.data()).containsExactly(3L, 5L);
+      assertThat(dataset.data()).containsExactly(3.0, 5.0);
     });
   }
 

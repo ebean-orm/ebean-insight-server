@@ -836,14 +836,13 @@ public class UIQueryTotalController {
     final List<ChartData.ChartDataset> datasets = new ArrayList<>();
     int colorIndex = 0;
     for (MetricTimeseriesTopSeries series : data.series()) {
-      final List<Long> values = series.buckets().stream().map(bucket -> {
-        return switch (mode) {
-          case "mean" -> bucket.count() == 0L ? null : (bucket.total() / bucket.count()) / 1000L;
-          case "max" -> bucket.count() == 0L ? null : bucket.max() / 1000L;
+      final List<Number> values = series.buckets().stream().<Number>map(bucket ->
+        switch (mode) {
+          case "mean" -> BucketCharts.meanMillis(bucket);
+          case "max" -> BucketCharts.maxMillis(bucket);
           case "count", "countRate" -> bucket.count();
           default -> bucket.total();
-        };
-      }).toList();
+        }).toList();
       final String color = httpStatusColors
         ? Palette.httpStatusColor(series.group())
         : Palette.colorFor(colorIndex++);
@@ -1061,13 +1060,8 @@ public class UIQueryTotalController {
     int colorIndex = 0;
     for (MetricTimeseriesTopSeries s : series) {
       final String color = s.other() ? Palette.OTHER_COLOR : Palette.colorFor(colorIndex++);
-      final List<Long> values = s.buckets().stream()
-        .map(bucket -> {
-          if (max) {
-            return bucket.count() == 0L ? null : Long.valueOf(bucket.max() / 1000L);
-          }
-          return bucket.count() == 0L ? null : Long.valueOf((bucket.total() / 1000L) / bucket.count());
-        })
+      final var values = s.buckets().stream()
+        .map(max ? BucketCharts::maxMillis : BucketCharts::meanMillis)
         .toList();
       datasets.add(new ChartData.ChartDataset(s.group(), values, color));
     }
@@ -1094,8 +1088,8 @@ public class UIQueryTotalController {
 
   private ChartData rankingChartData(List<TopGroup> groups, boolean mean) {
     final List<String> labels = groups.stream().map(TopGroup::group).toList();
-    final List<Long> values = groups.stream()
-      .map(g -> (mean ? g.meanMicros() : g.totalMicros()) / 1000L)
+    final List<Double> values = groups.stream()
+      .map(g -> (mean ? g.meanMicros() : g.totalMicros()) / 1000.0)
       .toList();
     final ChartData chartData = new ChartData(labels, List.of(),
       List.of(new ChartData.ChartDataset("Top", values, "#b7d5f7")), 0L, List.of());
@@ -1186,9 +1180,9 @@ public class UIQueryTotalController {
     return sb.toString();
   }
 
-  static String queryPlanUrl(long id, String range, @Nullable Instant from, @Nullable Instant to, @Nullable String timezone) {
+  static String queryPlanUrl(long id, String env, String range, @Nullable Instant from, @Nullable Instant to, @Nullable String timezone) {
     final StringBuilder sb = new StringBuilder("/ux/query-plan?id=")
-      .append(id)
+      .append(id).append("&env=").append(urlEncode(env))
       .append("&range=").append(urlEncode(range));
     appendAbsoluteRange(sb, from, to);
     appendTimezone(sb, timezone);

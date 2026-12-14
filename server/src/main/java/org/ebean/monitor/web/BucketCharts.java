@@ -29,13 +29,12 @@ final class BucketCharts {
 
   static TotalMean build(List<MetricTimeBucket> buckets, long bucketMinutes) {
     final List<String> labels = new ArrayList<>(buckets.size());
-    final List<Long> totalMs = new ArrayList<>(buckets.size());
-    final List<Long> meanMs = new ArrayList<>(buckets.size());
+    final List<Double> totalMs = new ArrayList<>(buckets.size());
+    final List<Double> meanMs = new ArrayList<>(buckets.size());
     for (MetricTimeBucket bucket : buckets) {
       labels.add(BUCKET_LABEL_FORMAT.format(bucket.eventTime()));
-      final long ms = bucket.total() / 1000L;
-      totalMs.add(ms);
-      meanMs.add(bucket.count() == 0L ? null : ms / bucket.count());
+      totalMs.add(bucket.total() / 1000.0);
+      meanMs.add(meanMillis(bucket));
     }
     final ChartData total = new ChartData(labels,
       timestamps(buckets),
@@ -59,12 +58,12 @@ final class BucketCharts {
     final List<Long> timestamps = timestamps(buckets);
     return new HashCharts(
       new ChartData(labels, timestamps, buildDatasets(timeseries, colors,
-        bucket -> bucket.total() / 1000L), timeseries.bucketMinutes(), List.of()),
+        bucket -> bucket.total() / 1000.0), timeseries.bucketMinutes(), List.of()),
       new ChartData(labels, timestamps, buildDatasets(timeseries, colors,
-        bucket -> bucket.count() == 0L ? null : (bucket.total() / 1000L) / bucket.count()),
+        BucketCharts::meanMillis),
         timeseries.bucketMinutes(), List.of()),
       new ChartData(labels, timestamps, buildDatasets(timeseries, colors,
-        bucket -> bucket.count() == 0L ? null : bucket.max() / 1000L),
+        BucketCharts::maxMillis),
         timeseries.bucketMinutes(), List.of()),
       new ChartData(labels, timestamps, buildDatasets(timeseries, colors, MetricTimeBucket::count),
         timeseries.bucketMinutes(), List.of()));
@@ -72,13 +71,21 @@ final class BucketCharts {
 
   private static List<ChartData.ChartDataset> buildDatasets(
     MetricTimeseriesTop timeseries, Map<String, String> colors,
-    Function<MetricTimeBucket, Long> valueFunction) {
+    Function<MetricTimeBucket, Number> valueFunction) {
     return timeseries.series().stream()
       .map(series -> new ChartData.ChartDataset(
         series.group(),
         series.buckets().stream().map(valueFunction).toList(),
         colors.getOrDefault(series.group(), Palette.OTHER_COLOR)))
       .toList();
+  }
+
+  static Double meanMillis(MetricTimeBucket bucket) {
+    return bucket.count() == 0L ? null : bucket.total() / 1000.0 / bucket.count();
+  }
+
+  static Double maxMillis(MetricTimeBucket bucket) {
+    return bucket.count() == 0L ? null : bucket.max() / 1000.0;
   }
 
   private static List<Long> timestamps(List<MetricTimeBucket> buckets) {

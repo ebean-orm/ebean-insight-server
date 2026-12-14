@@ -2611,19 +2611,25 @@ public final class V1QueryService {
     return toQueryPlan(plan);
   }
 
-  /**
-   * The owning app name for a captured query plan. Kept separate from
-   * {@link #getPlan(long)}/the public {@code QueryPlan} API model (which is
-   * generated from the OpenAPI contract and intentionally doesn't carry an
-   * app name) - used only by the UI drill-down page to link back to
-   * {@code /ux/metric-detail} for the plan's app.
-   */
-  public String getPlanAppName(long planId) {
-    final DQueryPlan plan = new QDQueryPlan().id.eq((int) planId).findOne();
-    if (plan == null) {
-      throw new NotFoundException("No query plan with id " + planId);
-    }
-    return plan.app().getName();
+  public record PlanContext(String appName, boolean shapeChanged) {}
+
+  /** Resolve the owning app and compare this capture with its previous known shape. */
+  public PlanContext getPlanContext(long planId) {
+    return DB.sqlQuery("""
+      select a.name, p.plan_shape_hash <> (
+        select prev.plan_shape_hash from ebean_insight.query_plan prev
+        where prev.app_id = p.app_id and prev.env_id = p.env_id and prev.hash = p.hash
+          and prev.plan_shape_hash is not null
+          and (prev.when_captured, prev.id) < (p.when_captured, p.id)
+        order by prev.when_captured desc, prev.id desc limit 1
+      ) as changed
+      from ebean_insight.query_plan p join ebean_insight.app a on a.id = p.app_id
+      where p.id = :id
+      """)
+      .setParameter("id", planId)
+      .mapTo((rs, _) -> new PlanContext(rs.getString("name"), rs.getBoolean("changed")))
+      .findOneOrEmpty()
+      .orElseThrow(() -> new NotFoundException("No query plan with id " + planId));
   }
 
   public PendingResponse requestPlanCapture(String appName, String hash, @Nullable String env) {

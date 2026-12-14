@@ -2,6 +2,7 @@ package org.ebean.monitor.web;
 
 import io.avaje.jsonb.Json;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -16,6 +17,9 @@ record ChartData(List<String> labels, List<Long> timestamps, List<ChartDataset> 
                  List<Long> coveredMinutes) {
 
   @Json
-  record ChartDataset(String label, List<Long> data, String backgroundColor) {
+  record ChartDataset(String label, List<Double> data, String backgroundColor) {
+    ChartDataset(String label, Collection<? extends Number> data, String backgroundColor) {
+      this(label, data.stream().map(value -> value == null ? null : value.doubleValue()).toList(), backgroundColor);
+    }
   }
 }

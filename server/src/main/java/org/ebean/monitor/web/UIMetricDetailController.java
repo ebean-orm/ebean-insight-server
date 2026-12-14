@@ -162,7 +162,7 @@ public class UIMetricDetailController {
       null, null, RECENT_PLANS_LIMIT);
     final List<PlanRow> recentPlans = plans.stream()
       .map(p -> new PlanRow(p.id(), UIQueryTotalController.queryPlanUrl(
-          p.id(), range.key(), from, to, timezone), p.envName(), p.hash(),
+          p.id(), selectedEnv, range.key(), from, to, timezone), p.envName(), p.hash(),
         PLAN_CAPTURED_FORMAT.format(p.whenCaptured()),
         formatMs(p.queryTimeMicros()), formatNum(p.captureCount()),
         Boolean.TRUE.equals(p.shapeChanged()), colorByHash.getOrDefault(p.hash(), Palette.OTHER_COLOR)))

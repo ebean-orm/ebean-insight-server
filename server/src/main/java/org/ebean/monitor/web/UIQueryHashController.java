@@ -70,7 +70,7 @@ public class UIQueryHashController {
     final AppMetricStats stat = stats.isEmpty() ? null : stats.getFirst();
     final List<PlanRow> plans = service.listPlans(app, env, label, hash,
         null, null, null, null, PLANS_LIMIT).stream()
-      .map(plan -> planRow(plan, range, from, to, timezone))
+      .map(plan -> planRow(plan, env == null ? "" : env, range, from, to, timezone))
       .toList();
 
     return new QueryHashView(
@@ -85,11 +85,11 @@ public class UIQueryHashController {
       formatNum(stat == null ? 0L : stat.count()), plans);
   }
 
-  private PlanRow planRow(QueryPlanSummary plan, String range, @Nullable Instant from, @Nullable Instant to, @Nullable String timezone) {
+  private PlanRow planRow(QueryPlanSummary plan, String env, String range, @Nullable Instant from, @Nullable Instant to, @Nullable String timezone) {
     return new PlanRow(plan.id(), plan.envName(), PLAN_FORMAT.format(plan.whenCaptured()),
       formatMs(plan.queryTimeMicros()), formatNum(plan.captureCount()),
       Boolean.TRUE.equals(plan.shapeChanged()),
-      UIQueryTotalController.queryPlanUrl(plan.id(), range, from, to, timezone));
+      UIQueryTotalController.queryPlanUrl(plan.id(), env, range, from, to, timezone));
   }
 
   private static long rangeMinutes(String range) {

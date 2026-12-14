@@ -46,13 +46,25 @@ class UIQueryTotalControllerTest {
   void queryPlanUrlPreservesAbsoluteRange() {
     final String url = UIQueryTotalController.queryPlanUrl(
       42L,
+      "",
       "custom",
       Instant.parse("2026-08-11T02:00:00Z"),
       Instant.parse("2026-08-11T03:00:00Z"), "utc");
 
     assertThat(url).isEqualTo(
-      "/ux/query-plan?id=42&range=custom"
+      "/ux/query-plan?id=42&env=&range=custom"
         + "&from=2026-08-11T02%3A00%3A00Z&to=2026-08-11T03%3A00%3A00Z&tz=utc");
+  }
+
+  @Test
+  void hashChartsPreserveFractionalMillisecondsAndMissingMeans() {
+    var timeseries = MetricTimeseriesTop.builder().bucketMinutes(1L).series(List.of(
+      MetricTimeseriesTopSeries.builder().group("hash").buckets(List.of(
+        bucket(2, 750, 500), bucket(0, 0))).build())).build();
+    var charts = BucketCharts.buildHashCharts(timeseries, java.util.Map.of());
+    assertThat(charts.total().datasets().getFirst().data()).containsExactly(0.75, 0.0);
+    assertThat(charts.mean().datasets().getFirst().data()).containsExactly(0.375, null);
+    assertThat(charts.max().datasets().getFirst().data()).containsExactly(0.5, null);
   }
 
   @Test
@@ -193,7 +205,7 @@ class UIQueryTotalControllerTest {
     assertThat(chart.labels()).containsExactly("01-01 00:00", "01-01 00:01");
     assertThat(chart.datasets()).singleElement().satisfies(dataset -> {
       assertThat(dataset.label()).isEqualTo("demo-pod · Full");
-      assertThat(dataset.data()).containsExactly(null, 0L);
+      assertThat(dataset.data()).containsExactly(null, 0.0);
     });
     assertThat(UIQueryTotalController.hasDashboardData(false, chart)).isTrue();
   }

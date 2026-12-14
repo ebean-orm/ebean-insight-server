@@ -52,12 +52,15 @@ public class UIQueryPlanController {
 
   @Get("query-plan")
   QueryPlanView queryPlan(@QueryParam("id") long id,
+                          @QueryParam("env") @Nullable String env,
                           @QueryParam("range") String range,
                           @QueryParam("from") String fromParam,
                           @QueryParam("to") String toParam,
                           @QueryParam("tz") @Nullable String timezone) {
     final QueryPlan plan = service.getPlan(id);
-    final String appName = service.getPlanAppName(id);
+    final var context = service.getPlanContext(id);
+    final String appName = context.appName();
+    final String returnEnv = env == null ? plan.envName() : env;
     final Instant from = UIQueryTotalController.parseInstant(fromParam, "from");
     final Instant to = UIQueryTotalController.parseInstant(toParam, "to");
     if ((from == null) != (to == null)) {
@@ -67,24 +70,21 @@ public class UIQueryPlanController {
     final String rangeKey = UIQueryTotalController.rangeKey(range, from, to);
     final Breadcrumb breadcrumb = new Breadcrumb(List.of(
       new Breadcrumb.Item(UIQueryTotalController.metricDetailUrl(
-        appName, plan.envName(), rangeKey, plan.label(), from, to, timezone), plan.label()),
+        appName, returnEnv, rangeKey, plan.label(), from, to, timezone), plan.label()),
       new Breadcrumb.Item("Query plan")));
 
     final List<QueryPlanSummary> siblingSummaries = service.listPlans(
       appName, plan.envName(), null, plan.hash(), null, null, null, null, SIBLINGS_LIMIT);
     final List<SiblingRow> siblings = siblingSummaries.stream()
-      .map(s -> new SiblingRow(s.id(), UIQueryTotalController.queryPlanUrl(s.id(), rangeKey, from, to, timezone),
-        CAPTURED_FORMAT.format(s.whenCaptured()), formatMs(s.queryTimeMicros()), s.id() == id, Boolean.TRUE.equals(s.shapeChanged())))
+      .map(s -> new SiblingRow(s.id(), UIQueryTotalController.queryPlanUrl(s.id(), returnEnv, rangeKey, from, to, timezone),
+        CAPTURED_FORMAT.format(s.whenCaptured()), formatMs(s.queryTimeMicros()), s.id() == id,
+        s.id() == id ? context.shapeChanged() : Boolean.TRUE.equals(s.shapeChanged())))
       .toList();
 
     return new QueryPlanView(breadcrumb, plan.id(), appName, plan.envName(), plan.label(), plan.hash(),
       CAPTURED_FORMAT.format(plan.whenCaptured()), formatMs(plan.queryTimeMicros()),
-      formatNum(plan.captureCount()), isChanged(siblings, id), plan.sql(), plan.bind(),
+      formatNum(plan.captureCount()), context.shapeChanged(), plan.sql(), plan.bind(),
       plan.bind() != null && !plan.bind().isBlank(), toPlanDataJson(plan), siblings);
-  }
-
-  private static boolean isChanged(List<SiblingRow> siblings, long id) {
-    return siblings.stream().filter(s -> s.id() == id).findFirst().map(SiblingRow::shapeChanged).orElse(false);
   }
 
   private String toPlanDataJson(QueryPlan plan) {
