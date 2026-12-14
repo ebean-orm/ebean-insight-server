@@ -126,26 +126,27 @@ body.zoomed-chart {
 .zoomed-chart main.container {
   box-sizing: border-box;
   height: 100%;
-  overflow: hidden;
+  overflow: auto;
   padding: 0.5rem;
 }
 
 .zoomed-chart .top-dashboard {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   margin-top: 0;
 }
 
-.zoomed-chart .web-api-grid,
-.zoomed-chart .timer-dashboard-grid,
-.zoomed-chart .datasource-pool-grid,
-.zoomed-chart .jvm-grid,
-.zoomed-chart .top-primary-grid,
-.zoomed-chart .top-ranking-grid {
-  display: block;
+.zoomed-chart :is(.http-status-grid, .http-errors-by-route-grid, .web-api-grid,
+    .timer-dashboard-grid, .datasource-pool-grid, .jvm-grid, .top-primary-grid,
+    .top-primary-column, .top-ranking-grid):not([hidden]) {
+  display: contents;
 }
 
-.zoomed-chart .query-total-section:not([hidden]) {
-  display: block;
+.zoomed-chart .query-total-section[data-chart-id]:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   width: 100%;
 }
 
@@ -155,8 +156,8 @@ body.zoomed-chart {
 
 .zoomed-chart .query-total-section:not([hidden]) .chartjs-wrap,
 .zoomed-chart .query-total-section:not([hidden]) .ranking-chart-wrap {
-  height: calc(100vh - 10rem);
-  min-height: 0;
+  flex: 1 0 8rem;
+  height: 8rem;
 }
 
 @media (max-width: 700px) {
