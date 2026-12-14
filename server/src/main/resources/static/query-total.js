@@ -1405,7 +1405,9 @@
     });
   };
 
+  let zoomRequestId = 0;
   window.insightTopDataRefresh = function (from, to) {
+    const requestId = ++zoomRequestId;
     const url = new URL('/ux/top/data', window.location.origin);
     const current = new URLSearchParams(window.location.search);
     ['app', 'env'].forEach(function (name) {
@@ -1426,6 +1428,9 @@
         return response.json();
       })
       .then(function (data) {
+        if (requestId !== zoomRequestId) {
+          return;
+        }
         const displayedUrl = new URL(window.location.href);
         ['range', 'from', 'to'].forEach(function (name) {
           displayedUrl.searchParams.set(name, url.searchParams.get(name));
