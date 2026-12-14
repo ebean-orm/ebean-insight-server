@@ -366,14 +366,12 @@
     target.set('app', current.get('app') || '');
     target.set('range', current.get('range') || '');
     target.set('label', label);
-    const env = current.get('env');
-    if (env) {
-      target.set('env', env);
-    }
-    const timezone = current.get('tz');
-    if (timezone) {
-      target.set('tz', timezone);
-    }
+    ['env', 'tz', 'from', 'to'].forEach(function (name) {
+      const value = current.get(name);
+      if (value) {
+        target.set(name, value);
+      }
+    });
     return '/ux/metric-detail?' + target.toString();
   };
 
