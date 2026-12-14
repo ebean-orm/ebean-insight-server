@@ -221,6 +221,38 @@ class TopTimeseriesQueryTest {
   }
 
   @Test
+  void dashboardRankingsIncludeMinutesBeforeTheNextTenMinuteRollup() {
+    final String app = APP + "-rank-" + System.nanoTime();
+    final Instant to = eventMinute.truncatedTo(ChronoUnit.HOURS).minus(1, ChronoUnit.HOURS).plus(7, ChronoUnit.MINUTES);
+    final Instant from = to.minus(4, ChronoUnit.HOURS);
+    seedMinute(app, ENV, to, """
+      {"name":"ebean.query","tags":"label:A","hash":"rankqueryA","count":4,"total":12000,"mean":3000,"max":3000},
+      {"name":"ebean.query","tags":"label:B","hash":"rankqueryB","count":1,"total":8000,"mean":8000,"max":8000},
+      {"name":"web.server.request","tags":"method:GET,route:/a,status:200","hash":"rankrouteA","count":4,"total":12000,"mean":3000,"max":3000},
+      {"name":"web.server.request","tags":"method:GET,route:/b,status:200","hash":"rankrouteB","count":1,"total":8000,"mean":8000,"max":8000}
+      """);
+    awaitTimedEntries(app, "ebean.query", 2);
+    awaitTimedEntries(app, "web.server.request", 2);
+    new Rollup(database, to).rollup();
+    final var fixture = database.find(DApp.class).where().eq("name", app).findOne();
+    fixture.setHttpServerDashboardEnabled(true);
+    database.save(fixture);
+
+    for (String range : List.of("range=4h", "from=" + from + "&to=" + to)) {
+      final var response = httpClient.request().path("ux/top/data?app=" + app + "&env=" + ENV + "&" + range)
+        .GET().asString();
+      assertThat(response.statusCode()).isEqualTo(200);
+      final var charts = Jsonb.builder().build().type(Object.class).map().fromJson(response.body());
+      assertThat(((Map<?, ?>) charts.get("topByTime")).get("labels")).isEqualTo(List.of("A", "B"));
+      assertThat(((Map<?, ?>) charts.get("topByMean")).get("labels")).isEqualTo(List.of("B", "A"));
+      assertThat(((Map<?, ?>) charts.get("httpRouteTopByTime")).get("labels")).isEqualTo(List.of("GET /a", "GET /b"));
+      assertThat(((Map<?, ?>) charts.get("httpRouteTopByMean")).get("labels")).isEqualTo(List.of("GET /b", "GET /a"));
+    }
+    assertThat(queryService.topAppMetrics(app, "label", "ebean.query", null, null, null, "total",
+      10, null, ENV, from, to)).isEmpty();
+  }
+
+  @Test
   @Order(6)
   void seriesTableIncludesAllLabelsAndSupportsSearchAndPagination() {
     final String tableApp = APP + "-table-" + System.nanoTime();

@@ -728,12 +728,23 @@ public final class V1QueryService {
                                                     TimeWindow window,
                                                     @Nullable Integer limit,
                                                     @Nullable String env) {
+    return topDashboardGroups(appName, "web.server.request", SeriesGrouping.HTTP_ROUTE, orderBy, window, limit, env);
+  }
+
+  /** Rank query labels using the same source intervals as the grouped query chart. */
+  public List<TopGroup> topDashboardQueryLabels(String appName, String orderBy, int limit, @Nullable String env,
+                                               Instant from, Instant to) {
+    return topDashboardGroups(appName, "ebean.query", SeriesGrouping.LABEL, orderBy, TimeWindow.between(from, to), limit, env);
+  }
+
+  private List<TopGroup> topDashboardGroups(String appName, String name, SeriesGrouping grouping, String orderBy,
+                                             TimeWindow window, @Nullable Integer limit, @Nullable String env) {
     final DApp app = findApp(appName);
     if (app == null) {
       return List.of();
     }
-    return runTopQuery(app, "label", "web.server.request", null, null, null, orderBy,
-      window, null, env, false, clampLimit(limit), SeriesGrouping.HTTP_ROUTE);
+    return runTopQuery(app, "label", name, null, null, null, orderBy,
+      window, null, env, false, clampLimit(limit), grouping);
   }
 
   private List<TopGroup> topAppMetrics(String appName, @Nullable String by, @Nullable String name,
@@ -2156,7 +2167,8 @@ public final class V1QueryService {
     final String sortKey = resolveOrderBy(orderBy);
     final boolean gauge = "value".equals(sortKey);
     final long minutes = window.minutes();
-    final String table = gauge ? gaugeTableFor(minutes) : timedTableFor(minutes);
+    final String table = gauge ? gaugeTableFor(minutes)
+      : grouping == null ? timedTableFor(minutes) : topTimeseriesTableFor(minutes);
 
     // byKey is validated to a safe identifier charset by resolveBy, so the tag
     // expression is safe to inline. It must be inlined (not bound) so the

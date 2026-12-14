@@ -292,42 +292,6 @@ public class UIQueryTotalController {
       timezoneParam == null ? "" : timezoneParam);
   }
 
-  private MetricTimeseriesTop topTimeseries(String app, String selectedEnv,
-                                            @Nullable Instant from, @Nullable Instant to,
-                                            long windowMinutes) {
-    final String env = selectedEnv.isBlank() ? null : selectedEnv;
-    if (from != null) {
-      return service.getTopAppMetricsTimeseries(
-        app, METRIC_NAME, null, null, "total", SERIES_LIMIT, null, env, from, to);
-    }
-    return service.getTopAppMetricsTimeseries(
-      app, METRIC_NAME, null, null, "total", windowMinutes, null, SERIES_LIMIT, null, env);
-  }
-
-  private List<TopGroup> topMetrics(String app, String orderBy, String selectedEnv,
-                                    @Nullable Instant from, @Nullable Instant to,
-                                    long windowMinutes) {
-    final String env = selectedEnv.isBlank() ? null : selectedEnv;
-    if (from != null) {
-      return service.topAppMetrics(
-        app, "label", METRIC_NAME, null, null, null, orderBy,
-        SERIES_LIMIT, null, env, from, to);
-    }
-    return service.topAppMetrics(
-      app, "label", METRIC_NAME, null, null, null, orderBy,
-      windowMinutes, null, SERIES_LIMIT, null, env);
-  }
-
-  private List<TopGroup> topHttpRouteMetrics(String app, String orderBy, String selectedEnv,
-                                             @Nullable Instant from, @Nullable Instant to,
-                                             long windowMinutes) {
-    final String env = selectedEnv.isBlank() ? null : selectedEnv;
-    if (from != null) {
-      return service.topHttpServerRouteMetrics(app, orderBy, SERIES_LIMIT, env, from, to);
-    }
-    return service.topHttpServerRouteMetrics(app, orderBy, windowMinutes, SERIES_LIMIT, env);
-  }
-
   private static long windowMinutes(Instant from, Instant to) {
     if (!from.isBefore(to)) {
       throw new BadRequestException("The from timestamp must be before the to timestamp");
@@ -360,9 +324,13 @@ public class UIQueryTotalController {
     final boolean jvmDashboard = service.isJvmDashboardEnabled(selectedApp);
     final boolean aggregateJvmPods = windowMinutes > JVM_POD_DETAIL_MAX_MINUTES;
     final MetricTimeseriesTop emptyTimeseries = emptyTimeseriesTop();
+    final Instant chartTo = to == null ? Instant.now() : to;
+    final Instant chartFrom = from == null ? chartTo.minus(Duration.ofMinutes(windowMinutes)) : from;
+    final String env = selectedEnv.isBlank() ? null : selectedEnv;
 
     final CompletableFuture<MetricTimeseriesTop> queryDataFuture = submitIf(queryDashboard,
-      () -> topTimeseries(selectedApp, selectedEnv, from, to, windowMinutes), emptyTimeseries);
+      () -> service.getTopAppMetricsTimeseries(selectedApp, METRIC_NAME, null, null, "total",
+        SERIES_LIMIT, null, env, chartFrom, chartTo), emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> datasourcePoolFuture = submitIf(datasourcePoolDashboard,
       () -> service.getGaugeTimeseries(selectedApp, "datasource.pool.size", "type",
         from == null ? windowMinutes : null, null,
@@ -375,14 +343,14 @@ public class UIQueryTotalController {
       () -> timerTimeseries(selectedApp, WEB_API_METRIC_NAME, selectedEnv, from, to, windowMinutes),
       emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> httpRouteFuture = submitIf(httpServerDashboard,
-      () -> httpServerTimeseries(selectedApp, HttpServerMetricGroup.ROUTE,
-        selectedEnv, from, to, windowMinutes), emptyTimeseries);
+      () -> service.getHttpServerMetricsTimeseries(selectedApp, HttpServerMetricGroup.ROUTE,
+        SERIES_LIMIT, env, chartFrom, chartTo), emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> httpStatusClassFuture = submitIf(httpServerDashboard,
-      () -> httpServerTimeseries(selectedApp, HttpServerMetricGroup.STATUS_CLASS,
-        selectedEnv, from, to, windowMinutes), emptyTimeseries);
+      () -> service.getHttpServerMetricsTimeseries(selectedApp, HttpServerMetricGroup.STATUS_CLASS,
+        SERIES_LIMIT, env, chartFrom, chartTo), emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> httpErrorRouteFuture = submitIf(httpServerDashboard,
-      () -> httpServerTimeseries(selectedApp, HttpServerMetricGroup.ERROR_ROUTE_STATUS,
-        selectedEnv, from, to, windowMinutes), emptyTimeseries);
+      () -> service.getHttpServerMetricsTimeseries(selectedApp, HttpServerMetricGroup.ERROR_ROUTE_STATUS,
+        SERIES_LIMIT, env, chartFrom, chartTo), emptyTimeseries);
     final CompletableFuture<MetricTimeseriesTop> dmlFuture = submitIf(dmlDashboard,
       () -> timerTimeseries(selectedApp, DML_METRIC_NAME, selectedEnv, from, to, windowMinutes),
       emptyTimeseries);
@@ -410,16 +378,16 @@ public class UIQueryTotalController {
 
     final CompletableFuture<List<TopGroup>> topByTimeFuture = submitIf(queryDataFuture,
       queryData -> !compactLayout && queryData.series().size() > 1,
-      () -> topMetrics(selectedApp, "total", selectedEnv, from, to, windowMinutes), List.of());
+      () -> service.topDashboardQueryLabels(selectedApp, "total", SERIES_LIMIT, env, chartFrom, chartTo), List.of());
     final CompletableFuture<List<TopGroup>> topByMeanFuture = submitIf(queryDataFuture,
       queryData -> !compactLayout && queryData.series().size() > 1,
-      () -> topMetrics(selectedApp, "mean", selectedEnv, from, to, windowMinutes), List.of());
+      () -> service.topDashboardQueryLabels(selectedApp, "mean", SERIES_LIMIT, env, chartFrom, chartTo), List.of());
     final CompletableFuture<List<TopGroup>> httpRouteTopByTimeFuture = submitIf(httpRouteFuture,
       httpRouteData -> httpServerDashboard && !compactLayout && httpRouteData.series().size() > 1,
-      () -> topHttpRouteMetrics(selectedApp, "total", selectedEnv, from, to, windowMinutes), List.of());
+      () -> service.topHttpServerRouteMetrics(selectedApp, "total", SERIES_LIMIT, env, chartFrom, chartTo), List.of());
     final CompletableFuture<List<TopGroup>> httpRouteTopByMeanFuture = submitIf(httpRouteFuture,
       httpRouteData -> httpServerDashboard && !compactLayout && httpRouteData.series().size() > 1,
-      () -> topHttpRouteMetrics(selectedApp, "mean", selectedEnv, from, to, windowMinutes), List.of());
+      () -> service.topHttpServerRouteMetrics(selectedApp, "mean", SERIES_LIMIT, env, chartFrom, chartTo), List.of());
 
     CompletableFuture.allOf(queryDataFuture, datasourcePoolFuture, datasourcePoolTimingFuture,
       webApiFuture, httpRouteFuture, httpStatusClassFuture, httpErrorRouteFuture, dmlFuture,
@@ -713,16 +681,6 @@ public class UIQueryTotalController {
     }
     return service.getTopAppMetricsTimeseries(app, metricName, null, null, "total",
       windowMinutes, null, SERIES_LIMIT, null, selectedEnv);
-  }
-
-  private MetricTimeseriesTop httpServerTimeseries(String app, HttpServerMetricGroup group, String env,
-                                                   @Nullable Instant from, @Nullable Instant to,
-                                                   long windowMinutes) {
-    final String selectedEnv = env.isBlank() ? null : env;
-    if (from != null) {
-      return service.getHttpServerMetricsTimeseries(app, group, SERIES_LIMIT, selectedEnv, from, to);
-    }
-    return service.getHttpServerMetricsTimeseries(app, group, windowMinutes, SERIES_LIMIT, selectedEnv);
   }
 
   private static long metricCount(MetricTimeseriesTop data) {
