@@ -549,16 +549,16 @@
         input.remove();
       });
       const state = new URLSearchParams(window.location.search);
-      [['chart', state.get('chart')], ['mean', state.get('mean')], ['meanView', state.get('meanView')],
-        ['scale', state.get('scale')]]
-        .forEach(function (entry) {
-          if (!entry[1]) {
+      ['chart', 'mean', 'meanView', 'scale', 'metricTotalLabels', 'metricStatisticsLabels']
+        .forEach(function (name) {
+          const value = state.get(name);
+          if (!value) {
             return;
           }
           const input = document.createElement('input');
           input.type = 'hidden';
-          input.name = entry[0];
-          input.value = entry[1];
+          input.name = name;
+          input.value = value;
           input.className = 'chart-state-bound';
           filterForm.appendChild(input);
         });

@@ -20,7 +20,11 @@
   let autoRefreshTimer = null;
   let autoRefreshRemaining = 60;
 
-  let pollTopData = null;
+  let onPollData = function (data) {
+    if (data.hasData) {
+      window.location.reload();
+    }
+  };
   let autoRefreshInFlight = false;
   const autoRefreshStatus = document.getElementById('auto-refresh-status');
 
@@ -96,12 +100,10 @@
     autoRefreshRemaining = 60;
     updateAutoRefreshDisplay();
     autoRefreshTimer = window.setInterval(function () {
-      autoRefreshRemaining -= 1;
+      autoRefreshRemaining = Math.max(0, autoRefreshRemaining - 1);
       updateAutoRefreshDisplay();
-      if (autoRefreshRemaining <= 0) {
-        if (pollTopData && !autoRefreshInFlight) {
-          pollTopData();
-        }
+      if (autoRefreshRemaining === 0 && !autoRefreshInFlight) {
+        poll();
       }
     }, 1000);
   };
@@ -1397,7 +1399,7 @@
       });
   };
 
-  const poll = function () {
+  function poll() {
     if (autoRefreshInFlight) {
       return;
     }
@@ -1420,7 +1422,7 @@
         return response.json();
       })
       .then(function (data) {
-        applyPolledData(data);
+        onPollData(data);
         autoRefreshRemaining = 60;
         if (autoRefreshStatus) {
           autoRefreshStatus.textContent = '';
@@ -1439,9 +1441,9 @@
       .finally(function () {
         autoRefreshInFlight = false;
       });
-  };
+  }
 
-  pollTopData = poll;
+  onPollData = applyPolledData;
 
   window.addEventListener('insight-theme-change', function () {
     window.DashboardCharts.applyTheme();
