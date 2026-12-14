@@ -7,6 +7,7 @@
  */
 (function () {
   const currentUrl = new URL(window.location.href);
+  const selectedApp = currentUrl.searchParams.get('app') || document.querySelector('select[name="app"]')?.value || '';
   const autoRefreshRanges = new Set(['30m', '1h', '4h']);
   const autoRefreshControl = document.getElementById('auto-refresh-control');
   const autoRefreshToggle = document.getElementById('auto-refresh-toggle');
@@ -259,16 +260,17 @@
       const from = Date.parse(current.get('from') || '');
       const to = Date.parse(current.get('to') || '');
       if (Number.isFinite(from) && Number.isFinite(to) && from < to) {
-        return {start: from, end: to};
+        return {start: from, end: to, preset: 'custom'};
       }
-      const minutes = zoomRangeMinutes[current.get('range')] || 240;
+      const preset = zoomRangeMinutes[current.get('range')] ? current.get('range') : '4h';
       const end = Date.now();
-      return {start: end - minutes * 60000, end};
+      return {start: end - zoomRangeMinutes[preset] * 60000, end, preset};
     };
 
     const frameUrl = function (chartId, start, end) {
       const url = new URL(window.location.href);
       url.pathname = '/ux/top';
+      url.searchParams.set('app', selectedApp);
       url.searchParams.set('zoom', chartId);
       url.searchParams.set('range', 'custom');
       url.searchParams.set('from', new Date(start).toISOString());
@@ -308,11 +310,7 @@
     const openZoom = function (button) {
       const chartId = button.dataset.chartZoom;
       const current = currentWindow();
-      range.value = 'custom';
-      const currentRange = new URLSearchParams(window.location.search).get('range');
-      if (zoomRangeMinutes[currentRange]) {
-        range.value = currentRange;
-      }
+      range.value = current.preset;
       loadFrame(chartId, current.start, current.end);
       zoomDialog.showModal();
     };
@@ -342,9 +340,9 @@
       refreshFrame(end - size, end);
     });
     zoomDialog.querySelector('.chart-zoom-range-latest').addEventListener('click', function () {
-      const minutes = zoomRangeMinutes[range.value] || Math.max(1, (navigationWindow.end - navigationWindow.start) / 60000);
+      const duration = navigationWindow.end - navigationWindow.start;
       const end = Date.now();
-      refreshFrame(end - minutes * 60000, end);
+      refreshFrame(end - duration, end);
     });
     range.addEventListener('change', function () {
       const minutes = zoomRangeMinutes[range.value];
@@ -383,7 +381,7 @@
   const detailUrlFor = function (label) {
     const current = new URLSearchParams(window.location.search);
     const target = new URLSearchParams();
-    target.set('app', current.get('app') || '');
+    target.set('app', selectedApp);
     target.set('range', current.get('range') || '');
     target.set('label', label);
     ['env', 'tz', 'from', 'to'].forEach(function (name) {
@@ -1430,12 +1428,10 @@
     const requestId = ++zoomRequestId;
     const url = new URL('/ux/top/data', window.location.origin);
     const current = new URLSearchParams(window.location.search);
-    ['app', 'env'].forEach(function (name) {
-      const value = current.get(name);
-      if (value) {
-        url.searchParams.set(name, value);
-      }
-    });
+    url.searchParams.set('app', selectedApp);
+    if (current.get('env')) {
+      url.searchParams.set('env', current.get('env'));
+    }
     url.searchParams.set('range', 'custom');
     url.searchParams.set('from', new Date(from).toISOString());
     url.searchParams.set('to', new Date(to).toISOString());
