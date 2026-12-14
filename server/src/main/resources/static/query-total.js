@@ -198,6 +198,7 @@
     '1h': 60,
     '4h': 240,
     '6h': 360,
+    '12h': 720,
     '24h': 1440,
     '2d': 2880,
     '7d': 10080,
@@ -235,20 +236,23 @@
       + '<option value="custom">Current window</option>'
       + '<option value="30m">30 minutes</option><option value="1h">1 hour</option>'
       + '<option value="4h">4 hours</option><option value="6h">6 hours</option>'
+      + '<option value="12h">12 hours</option>'
       + '<option value="24h">24 hours</option><option value="2d">2 days</option>'
       + '<option value="7d">7 days</option>'
       + '<option value="14d">14 days</option><option value="21d">21 days</option>'
       + '<option value="30d">30 days</option><option value="60d">60 days</option>'
       + '<option value="90d">90 days</option>'
       + '</select>'
+      + '<span class="chart-zoom-status" role="status"></span>'
       + '<button type="button" class="chart-zoom-close">Close</button>'
       + '</div></div><iframe class="chart-zoom-frame" title="Expanded chart"></iframe>';
     document.body.appendChild(zoomDialog);
 
     const frame = zoomDialog.querySelector('.chart-zoom-frame');
     const range = zoomDialog.querySelector('.chart-zoom-range');
-    let windowStart = null;
-    let windowEnd = null;
+    const status = zoomDialog.querySelector('.chart-zoom-status');
+    let displayedWindow;
+    let navigationWindow;
 
     const currentWindow = function () {
       const current = new URLSearchParams(window.location.search);
@@ -258,7 +262,8 @@
         return {start: from, end: to};
       }
       const minutes = zoomRangeMinutes[current.get('range')] || 240;
-      return {start: Date.now() - minutes * 60000, end: Date.now()};
+      const end = Date.now();
+      return {start: end - minutes * 60000, end};
     };
 
     const frameUrl = function (chartId, start, end) {
@@ -273,18 +278,31 @@
     };
 
     const loadFrame = function (chartId, start, end) {
-      windowStart = start;
-      windowEnd = end;
+      displayedWindow = navigationWindow = {start, end, preset: range.value};
+      status.textContent = '';
       frame.src = frameUrl(chartId, start, end);
     };
 
-    const refreshFrame = function (start, end) {
+    const refreshFrame = async function (start, end) {
       if (!frame.contentWindow.insightTopDataRefresh) {
+        range.value = navigationWindow.preset;
         return;
       }
-      windowStart = start;
-      windowEnd = end;
-      frame.contentWindow.insightTopDataRefresh(start, end);
+      const requested = {start, end, preset: range.value};
+      navigationWindow = requested;
+      status.textContent = '';
+      try {
+        await frame.contentWindow.insightTopDataRefresh(start, end);
+        if (navigationWindow === requested) {
+          displayedWindow = requested;
+        }
+      } catch {
+        if (navigationWindow === requested) {
+          navigationWindow = displayedWindow;
+          range.value = displayedWindow.preset;
+          status.textContent = 'Could not load the requested window.';
+        }
+      }
     };
 
     const openZoom = function (button) {
@@ -315,22 +333,24 @@
       }
     });
     zoomDialog.querySelector('.chart-zoom-range-prev').addEventListener('click', function () {
-      const size = windowEnd - windowStart;
-      refreshFrame(windowStart - size, windowEnd - size);
+      const {start, end} = navigationWindow;
+      refreshFrame(start - (end - start), start);
     });
     zoomDialog.querySelector('.chart-zoom-range-next').addEventListener('click', function () {
-      const size = windowEnd - windowStart;
-      const end = Math.min(Date.now(), windowEnd + size);
+      const size = navigationWindow.end - navigationWindow.start;
+      const end = Math.min(Date.now(), navigationWindow.end + size);
       refreshFrame(end - size, end);
     });
     zoomDialog.querySelector('.chart-zoom-range-latest').addEventListener('click', function () {
-      const minutes = zoomRangeMinutes[range.value] || Math.max(1, (windowEnd - windowStart) / 60000);
-      refreshFrame(Date.now() - minutes * 60000, Date.now());
+      const minutes = zoomRangeMinutes[range.value] || Math.max(1, (navigationWindow.end - navigationWindow.start) / 60000);
+      const end = Date.now();
+      refreshFrame(end - minutes * 60000, end);
     });
     range.addEventListener('change', function () {
       const minutes = zoomRangeMinutes[range.value];
       if (minutes) {
-        refreshFrame(Date.now() - minutes * 60000, Date.now());
+        const end = Date.now();
+        refreshFrame(end - minutes * 60000, end);
       }
     });
     window.addEventListener('keydown', function (event) {
