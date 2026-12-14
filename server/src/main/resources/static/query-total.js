@@ -91,6 +91,10 @@
   const stopAutoRefresh = function () {
     autoRefreshRequest?.abort();
     autoRefreshRequest = null;
+    if (autoRefreshStatus) {
+      autoRefreshStatus.textContent = '';
+      autoRefreshStatus.hidden = true;
+    }
     if (autoRefreshTimer !== null) {
       window.clearInterval(autoRefreshTimer);
       autoRefreshTimer = null;
