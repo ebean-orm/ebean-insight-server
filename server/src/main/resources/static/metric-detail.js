@@ -906,9 +906,12 @@
   };
 
   const applyPolledData = function (data) {
-    if (!data.hasData) {
+    const content = document.getElementById('metric-detail-content');
+    if (!data.hasData && content.hidden) {
       return;
     }
+    content.hidden = !data.hasData;
+    document.getElementById('metric-detail-empty').hidden = data.hasData;
     const chartElements = [
       ['total-chart-data', data.total],
       ['mean-chart-data', data.mean],

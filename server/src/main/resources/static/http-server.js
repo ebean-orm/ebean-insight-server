@@ -125,6 +125,7 @@
       }
       data = window.DashboardCharts.localize(!next.labels.length && event.detail.timeRange
         ? window.DashboardCharts.emptyDataForRange(data, event.detail.timeRange) : next);
+      showRangeSelection();
       if (rate && config.rateKey) {
         rate.textContent = event.detail[config.rateKey] + ' req/s';
       }

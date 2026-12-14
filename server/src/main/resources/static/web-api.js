@@ -428,6 +428,7 @@
     if (!enabled || !nextData) {
       return;
     }
+    showSelection();
     const emptyTimerData = !nextData.labels.length && data.timeRange;
     const nextMean = data[config.dataPrefix + 'Mean'];
     const nextMax = data[config.dataPrefix + 'Max'];
