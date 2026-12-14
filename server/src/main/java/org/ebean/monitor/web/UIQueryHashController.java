@@ -22,6 +22,8 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 
+import static org.ebean.monitor.web.UIMetricDetailController.formatMs;
+
 /** Complete metadata, SQL, statistics, and plan history for one query hash. */
 @Html
 @Controller
@@ -47,7 +49,8 @@ public class UIQueryHashController {
                           @QueryParam("label") @Nullable String labelParam,
                           @QueryParam("hash") String hash,
                           @QueryParam("from") @Nullable String fromParam,
-                          @QueryParam("to") @Nullable String toParam) {
+                          @QueryParam("to") @Nullable String toParam,
+                          @QueryParam("tz") @Nullable String timezone) {
     final Instant from = parseInstant(fromParam, "from");
     final Instant to = parseInstant(toParam, "to");
     if ((from == null) != (to == null)) {
@@ -56,18 +59,18 @@ public class UIQueryHashController {
     final String env = envParam == null || envParam.isBlank() ? null : envParam;
     final String range = UIQueryTotalController.rangeKey(rangeParam, from, to);
     final String topUrl = UIQueryTotalController.topUrl(
-      app, env == null ? "" : env, range, from, to);
+      app, env == null ? "" : env, range, from, to, timezone);
     final AppMetric metric = service.getMetricByHash(app, hash).stream().findFirst()
       .orElseThrow(() -> new NotFoundException("No metric for hash " + hash));
     final String label = labelParam == null || labelParam.isBlank() ? metric.label() : labelParam;
-    final String detailUrl = UIQueryTotalController.metricDetailUrl(app, envParam, range, label, from, to);
+    final String detailUrl = UIQueryTotalController.metricDetailUrl(app, envParam, range, label, from, to, timezone);
     final Instant statsTo = to == null ? Instant.now() : to;
     final Instant statsFrom = from == null ? statsTo.minusSeconds(rangeMinutes(range) * 60) : from;
     final List<AppMetricStats> stats = service.getMetricStatsByHash(app, hash, env, statsFrom, statsTo);
     final AppMetricStats stat = stats.isEmpty() ? null : stats.getFirst();
     final List<PlanRow> plans = service.listPlans(app, env, label, hash,
         null, null, null, null, PLANS_LIMIT).stream()
-      .map(plan -> planRow(plan, range, from, to))
+      .map(plan -> planRow(plan, range, from, to, timezone))
       .toList();
 
     return new QueryHashView(
@@ -82,11 +85,11 @@ public class UIQueryHashController {
       formatNum(stat == null ? 0L : stat.count()), plans);
   }
 
-  private PlanRow planRow(QueryPlanSummary plan, String range, @Nullable Instant from, @Nullable Instant to) {
+  private PlanRow planRow(QueryPlanSummary plan, String range, @Nullable Instant from, @Nullable Instant to, @Nullable String timezone) {
     return new PlanRow(plan.id(), plan.envName(), PLAN_FORMAT.format(plan.whenCaptured()),
       formatMs(plan.queryTimeMicros()), formatNum(plan.captureCount()),
       Boolean.TRUE.equals(plan.shapeChanged()),
-      UIQueryTotalController.queryPlanUrl(plan.id(), range, from, to));
+      UIQueryTotalController.queryPlanUrl(plan.id(), range, from, to, timezone));
   }
 
   private static long rangeMinutes(String range) {
@@ -95,10 +98,6 @@ public class UIQueryHashController {
 
   private static String formatInstant(@Nullable Instant value) {
     return value == null ? "—" : INSTANT_FORMAT.format(value);
-  }
-
-  private static String formatMs(long micros) {
-    return formatNum(micros / 1000L);
   }
 
   private static String formatNum(long value) {

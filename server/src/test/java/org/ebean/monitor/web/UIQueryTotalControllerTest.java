@@ -48,11 +48,11 @@ class UIQueryTotalControllerTest {
       42L,
       "custom",
       Instant.parse("2026-08-11T02:00:00Z"),
-      Instant.parse("2026-08-11T03:00:00Z"));
+      Instant.parse("2026-08-11T03:00:00Z"), "utc");
 
     assertThat(url).isEqualTo(
       "/ux/query-plan?id=42&range=custom"
-        + "&from=2026-08-11T02%3A00%3A00Z&to=2026-08-11T03%3A00%3A00Z");
+        + "&from=2026-08-11T02%3A00%3A00Z&to=2026-08-11T03%3A00%3A00Z&tz=utc");
   }
 
   @Test

@@ -35,6 +35,6 @@ public record QueryPlanView(
 ) {
 
   /** One row of the "other captures for this hash" list. */
-  public record SiblingRow(long id, String whenCaptured, String queryTimeMs, boolean current, boolean shapeChanged) {
+  public record SiblingRow(long id, String url, String whenCaptured, String queryTimeMs, boolean current, boolean shapeChanged) {
   }
 }

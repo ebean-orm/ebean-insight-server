@@ -12,12 +12,15 @@ import org.ebean.monitor.v1.web.V1QueryService;
 import org.ebean.monitor.web.view.Breadcrumb;
 import org.ebean.monitor.web.view.QueryPlanView;
 import org.ebean.monitor.web.view.QueryPlanView.SiblingRow;
+import org.jspecify.annotations.Nullable;
 
 import java.time.ZoneOffset;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+
+import static org.ebean.monitor.web.UIMetricDetailController.formatMs;
 
 /**
  * Single captured query-plan drill-down page, reached by clicking a row in
@@ -51,7 +54,8 @@ public class UIQueryPlanController {
   QueryPlanView queryPlan(@QueryParam("id") long id,
                           @QueryParam("range") String range,
                           @QueryParam("from") String fromParam,
-                          @QueryParam("to") String toParam) {
+                          @QueryParam("to") String toParam,
+                          @QueryParam("tz") @Nullable String timezone) {
     final QueryPlan plan = service.getPlan(id);
     final String appName = service.getPlanAppName(id);
     final Instant from = UIQueryTotalController.parseInstant(fromParam, "from");
@@ -60,21 +64,21 @@ public class UIQueryPlanController {
       throw new io.avaje.jex.http.BadRequestException("Both from and to timestamps are required");
     }
 
+    final String rangeKey = UIQueryTotalController.rangeKey(range, from, to);
     final Breadcrumb breadcrumb = new Breadcrumb(List.of(
       new Breadcrumb.Item(UIQueryTotalController.metricDetailUrl(
-        appName, plan.envName(), UIQueryTotalController.rangeKey(range, from, to),
-        plan.label(), from, to), plan.label()),
+        appName, plan.envName(), rangeKey, plan.label(), from, to, timezone), plan.label()),
       new Breadcrumb.Item("Query plan")));
 
     final List<QueryPlanSummary> siblingSummaries = service.listPlans(
       appName, plan.envName(), null, plan.hash(), null, null, null, null, SIBLINGS_LIMIT);
     final List<SiblingRow> siblings = siblingSummaries.stream()
-      .map(s -> new SiblingRow(s.id(), CAPTURED_FORMAT.format(s.whenCaptured()),
-        formatNum(s.queryTimeMicros() / 1000L), s.id() == id, Boolean.TRUE.equals(s.shapeChanged())))
+      .map(s -> new SiblingRow(s.id(), UIQueryTotalController.queryPlanUrl(s.id(), rangeKey, from, to, timezone),
+        CAPTURED_FORMAT.format(s.whenCaptured()), formatMs(s.queryTimeMicros()), s.id() == id, Boolean.TRUE.equals(s.shapeChanged())))
       .toList();
 
     return new QueryPlanView(breadcrumb, plan.id(), appName, plan.envName(), plan.label(), plan.hash(),
-      CAPTURED_FORMAT.format(plan.whenCaptured()), formatNum(plan.queryTimeMicros() / 1000L),
+      CAPTURED_FORMAT.format(plan.whenCaptured()), formatMs(plan.queryTimeMicros()),
       formatNum(plan.captureCount()), isChanged(siblings, id), plan.sql(), plan.bind(),
       plan.bind() != null && !plan.bind().isBlank(), toPlanDataJson(plan), siblings);
   }

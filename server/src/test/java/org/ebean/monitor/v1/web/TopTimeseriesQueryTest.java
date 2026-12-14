@@ -229,7 +229,7 @@ class TopTimeseriesQueryTest {
       {"name":"ebean.query","tags":"label:Order.find","hash":"detailHash","count":1,"total":%d,"mean":%d,"max":%d}
       """;
     seedMinute(app, ENV, from, metric.formatted(9000, 9000, 9000));
-    seedMinute(app, ENV, to, metric.formatted(2000, 2000, 2000));
+    seedMinute(app, ENV, to, metric.formatted(750, 750, 750));
     seedMinute(app, ENV, to.plusSeconds(60), metric.formatted(6000, 6000, 6000));
     awaitTimedEntries(app, "ebean.query", 3);
     for (Instant minute : List.of(from, to, to.plusSeconds(60))) {
@@ -239,13 +239,13 @@ class TopTimeseriesQueryTest {
     final String path = "ux/query-hash?app=" + app + "&env=" + ENV + "&hash=detailHash";
     final var historical = httpClient.request().path(path + "&from=" + from + "&to=" + to).GET().asString();
     assertThat(historical.statusCode()).isEqualTo(200);
-    assertThat(historical.body()).contains("<small>Count</small><p>1</p>", "<small>Total</small><p>2 ms</p>",
-      "<small>Mean</small><p>2 ms</p>", "<small>Max</small><p>2 ms</p>");
+    assertThat(historical.body()).contains("<small>Count</small><p>1</p>", "<small>Total</small><p>0.75 ms</p>",
+      "<small>Mean</small><p>0.75 ms</p>", "<small>Max</small><p>0.75 ms</p>");
 
     final var preset = httpClient.request().path(path + "&range=4h").GET().asString();
     assertThat(preset.statusCode()).isEqualTo(200);
-    assertThat(preset.body()).contains("<small>Count</small><p>2</p>", "<small>Total</small><p>8 ms</p>",
-      "<small>Mean</small><p>4 ms</p>", "<small>Max</small><p>6 ms</p>");
+    assertThat(preset.body()).contains("<small>Count</small><p>2</p>", "<small>Total</small><p>6.75 ms</p>",
+      "<small>Mean</small><p>3.375 ms</p>", "<small>Max</small><p>6 ms</p>");
   }
 
   @Test
@@ -254,13 +254,13 @@ class TopTimeseriesQueryTest {
     final Instant to = eventMinute.truncatedTo(ChronoUnit.HOURS).minus(1, ChronoUnit.HOURS).plus(7, ChronoUnit.MINUTES);
     seedMinute(app, ENV, to, """
       {"name":"ebean.query","tags":"label:Order.find","hash":"detailRoot","count":1,"total":9000,"mean":9000,"max":9000},
-      {"name":"ebean.query","tags":"label:Order.find.items","hash":"detailItems","count":2,"total":4000,"mean":2000,"max":2000}
+      {"name":"ebean.query","tags":"label:Order.find.items","hash":"detailItems","sql":"select 1","count":2,"total":1500,"mean":750,"max":750}
       """);
     awaitTimedEntries(app, "ebean.query", 2);
     new Rollup(database, to).rollup();
     for (String range : List.of("range=4h", "from=" + to.minus(4, ChronoUnit.HOURS) + "&to=" + to)) {
       final var response = httpClient.request()
-        .path("ux/metric-detail/data?app=" + app + "&env=" + ENV + "&label=Order.find.items&" + range)
+        .path("ux/metric-detail/data?app=" + app + "&env=" + ENV + "&label=Order.find.items&tz=utc&" + range)
         .GET().asString();
       assertThat(response.statusCode()).isEqualTo(200);
       final var detail = Jsonb.builder().build().type(Object.class).map().fromJson(response.body());
@@ -269,7 +269,9 @@ class TopTimeseriesQueryTest {
       assertThat(datasets).extracting(d -> (String) ((Map<?, ?>) d).get("label")).containsExactly("detailItems");
       assertThat((List<?>) detail.get("hashBreakdown")).singleElement().satisfies(row -> {
         assertThat(((Map<?, ?>) row).get("hash")).isEqualTo("detailItems");
-        assertThat(((Map<?, ?>) row).get("totalMs")).isEqualTo("4");
+        assertThat(((Map<?, ?>) row).get("totalMs")).isEqualTo("1.5");
+        assertThat(((Map<?, ?>) row).get("meanMs")).isEqualTo("0.75");
+        assertThat((String) ((Map<?, ?>) row).get("hashUrl")).endsWith("&tz=utc");
       });
       assertThat((List<?>) detail.get("family")).extracting(row -> (String) ((Map<?, ?>) row).get("label"))
         .containsExactly("Order.find", "Order.find.items");

@@ -1154,12 +1154,8 @@ public class UIQueryTotalController {
     return sb.toString();
   }
 
-  static String queryHashUrl(String app, String env, String range, String label, String hash) {
-    return queryHashUrl(app, env, range, label, hash, null, null);
-  }
-
   static String queryHashUrl(String app, String env, String range, String label, String hash,
-                             @Nullable Instant from, @Nullable Instant to) {
+                             @Nullable Instant from, @Nullable Instant to, @Nullable String timezone) {
     final StringBuilder sb = new StringBuilder("/ux/query-hash?app=")
       .append(urlEncode(app))
       .append("&range=").append(urlEncode(range))
@@ -1169,6 +1165,7 @@ public class UIQueryTotalController {
       sb.append("&env=").append(urlEncode(env));
     }
     appendAbsoluteRange(sb, from, to);
+    appendTimezone(sb, timezone);
     return sb.toString();
   }
 
@@ -1189,11 +1186,12 @@ public class UIQueryTotalController {
     return sb.toString();
   }
 
-  static String queryPlanUrl(long id, String range, @Nullable Instant from, @Nullable Instant to) {
+  static String queryPlanUrl(long id, String range, @Nullable Instant from, @Nullable Instant to, @Nullable String timezone) {
     final StringBuilder sb = new StringBuilder("/ux/query-plan?id=")
       .append(id)
       .append("&range=").append(urlEncode(range));
     appendAbsoluteRange(sb, from, to);
+    appendTimezone(sb, timezone);
     return sb.toString();
   }
 

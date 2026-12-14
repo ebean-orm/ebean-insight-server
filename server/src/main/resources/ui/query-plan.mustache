@@ -65,7 +65,7 @@
               <td>{{whenCaptured}}</td>
               <td>{{queryTimeMs}}</td>
               <td>{{#shapeChanged}}<mark>Yes</mark>{{/shapeChanged}}{{^shapeChanged}}&mdash;{{/shapeChanged}}</td>
-              <td>{{^current}}<a href="/ux/query-plan?id={{id}}">View</a>{{/current}}{{#current}}<small>Viewing</small>{{/current}}</td>
+              <td>{{^current}}<a href="{{url}}">View</a>{{/current}}{{#current}}<small>Viewing</small>{{/current}}</td>
             </tr>
           {{/siblings}}
         </tbody>

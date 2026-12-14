@@ -150,10 +150,10 @@ public class UIMetricDetailController {
       final String color = Palette.colorFor(colorIndex++);
       colorByHash.put(g.key(), color);
       hashBreakdown.add(new HashRow(g.key(), color,
-        g.loc(), formatNum(microsToMs(g.totalMicros())), formatNum(microsToMs(g.meanMicros())),
+        g.loc(), formatMs(g.totalMicros()), formatMs(g.meanMicros()),
         g.sql(),
         hasSql(g.sql()) ? UIQueryTotalController.queryHashUrl(
-          app, selectedEnv, range.key(), label, g.key(), from, to) : null));
+          app, selectedEnv, range.key(), label, g.key(), from, to, timezone) : null));
     }
     final BucketCharts.HashCharts charts = BucketCharts.buildHashCharts(detail.timeseries(), colorByHash);
 
@@ -162,9 +162,9 @@ public class UIMetricDetailController {
       null, null, RECENT_PLANS_LIMIT);
     final List<PlanRow> recentPlans = plans.stream()
       .map(p -> new PlanRow(p.id(), UIQueryTotalController.queryPlanUrl(
-          p.id(), range.key(), from, to), p.envName(), p.hash(),
+          p.id(), range.key(), from, to, timezone), p.envName(), p.hash(),
         PLAN_CAPTURED_FORMAT.format(p.whenCaptured()),
-        formatNum(p.queryTimeMicros() / 1000L), formatNum(p.captureCount()),
+        formatMs(p.queryTimeMicros()), formatNum(p.captureCount()),
         Boolean.TRUE.equals(p.shapeChanged()), colorByHash.getOrDefault(p.hash(), Palette.OTHER_COLOR)))
       .toList();
 
@@ -215,10 +215,6 @@ public class UIMetricDetailController {
     return chartJsonb.type(ChartData.class).toJson(chartData).replace("<", "\\u003c");
   }
 
-  private static long microsToMs(@Nullable Long micros) {
-    return micros == null ? 0L : micros / 1000L;
-  }
-
   private static boolean hasSql(@Nullable String sql) {
     return sql != null && !sql.isBlank();
   }
@@ -227,7 +223,10 @@ public class UIMetricDetailController {
     return String.format(Locale.US, "%,d", value);
   }
 
-  private static String formatMs(long micros) {
+  static String formatMs(@Nullable Long micros) {
+    if (micros == null) {
+      return "0";
+    }
     final String formatted = String.format(Locale.US, "%,.3f", micros / 1000.0);
     int end = formatted.length();
     while (end > 0 && formatted.charAt(end - 1) == '0') {
