@@ -79,7 +79,7 @@
     <dependency>
       <groupId>io.avaje</groupId>
       <artifactId>junit</artifactId>
-      <version>1.8</version>
+      <version>17.0</version>
       <scope>test</scope>
     </dependency>
 
@@ -108,7 +108,7 @@
       <plugin>
         <groupId>io.github.git-commit-id</groupId>
         <artifactId>git-commit-id-maven-plugin</artifactId>
-        <version>10.0.1</version>
+        <version>10.1.0</version>
         <executions>
           <execution>
             <id>get-the-git-infos</id>
@@ -162,7 +162,7 @@
           <plugin>
             <groupId>org.graalvm.buildtools</groupId>
             <artifactId>native-maven-plugin</artifactId>
-            <version>1.1.20</version>
+            <version>1.1.21</version>
             <executions>
               <execution>
                 <id>build-native</id>
