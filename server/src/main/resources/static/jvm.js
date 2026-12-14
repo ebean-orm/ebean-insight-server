@@ -84,11 +84,35 @@
     });
   };
 
-  const resetLegendVisibility = function (legend, chart) {
-    chart.data.datasets.forEach(function (_, index) {
-      chart.setDatasetVisibility(index, true);
+  const filters = new Map();
+  const isVisible = function (filter, label) {
+    return !filter || (filter.solo ? filter.solo(label) : !filter.hidden.has(label));
+  };
+  const filteredSeries = function (legend, datasets) {
+    const filter = filters.get(legend);
+    datasets.forEach(dataset => { dataset.hidden = !isVisible(filter, dataset.label); });
+    return datasets;
+  };
+  const toggleGroup = function (legend, chart, matches, solo) {
+    const filter = filters.get(legend) || {hidden: new Set(), solo: null};
+    filters.set(legend, filter);
+    if (solo || filter.solo) {
+      filter.hidden.clear();
+      filter.solo = solo ? matches : null;
+    } else {
+      const group = chart.data.datasets.filter(dataset => matches(dataset.label));
+      const hide = group.some(dataset => isVisible(filter, dataset.label));
+      for (const {label} of group) {
+        if (hide) {
+          filter.hidden.add(label);
+        } else {
+          filter.hidden.delete(label);
+        }
+      }
+    }
+    chart.data.datasets.forEach((dataset, index) => {
+      chart.setDatasetVisibility(index, isVisible(filter, dataset.label));
     });
-    legend.dataset.soloMode = 'false';
     chart.update('none');
     updateLegendPressed(legend, chart);
   };
@@ -98,7 +122,6 @@
       return;
     }
     legend.replaceChildren();
-    legend.dataset.soloMode = 'false';
     const pods = [];
     data.datasets.forEach(function (dataset) {
       const pod = podName(dataset.label);
@@ -144,27 +167,7 @@
         button.setAttribute('aria-pressed', String(visible));
       };
       button.addEventListener('click', function (event) {
-        const entries = podDatasets();
-        if (event.ctrlKey || event.metaKey) {
-          legend.dataset.soloMode = 'true';
-          chart.data.datasets.forEach(function (_, index) {
-            chart.setDatasetVisibility(index, entries.some(function (entry) {
-              return entry.index === index;
-            }));
-          });
-        } else if (legend.dataset.soloMode === 'true') {
-          resetLegendVisibility(legend, chart);
-          return;
-        } else {
-          const visible = entries.some(function (entry) {
-            return chart.isDatasetVisible(entry.index);
-          });
-          entries.forEach(function (entry) {
-            chart.setDatasetVisibility(entry.index, !visible);
-          });
-        }
-        chart.update('none');
-        updateLegendPressed(legend, chart);
+        toggleGroup(legend, chart, label => podName(label) === pod, event.ctrlKey || event.metaKey);
       });
       legend.appendChild(button);
       updatePressed();
@@ -322,28 +325,7 @@
         })));
       };
       button.addEventListener('click', function (event) {
-        if (event.ctrlKey || event.metaKey) {
-          legend.dataset.soloMode = 'true';
-          chart.data.datasets.forEach(function (dataset, index) {
-            chart.setDatasetVisibility(index, seriesName(dataset.label) === type);
-          });
-          chart.update('none');
-          updateLegendPressed(legend, chart);
-          return;
-        }
-        if (legend.dataset.soloMode === 'true') {
-          resetLegendVisibility(legend, chart);
-          return;
-        }
-        const entries = matching();
-        const visible = entries.some(function (entry) {
-          return chart.isDatasetVisible(entry.index);
-        });
-        entries.forEach(function (entry) {
-          chart.setDatasetVisibility(entry.index, !visible);
-        });
-        chart.update('none');
-        updateLegendPressed(legend, chart);
+        toggleGroup(legend, chart, label => seriesName(label) === type, event.ctrlKey || event.metaKey);
       });
       legend.appendChild(button);
       update();
@@ -366,7 +348,7 @@
     }
     const chart = new Chart(canvas.getContext('2d'), {
       type: 'bar',
-      data: {labels: data.labels, datasets: gcSeries(data)},
+      data: {labels: data.labels, datasets: filteredSeries(legend, gcSeries(data))},
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -410,7 +392,7 @@
     if (memory.labels && memory.labels.length > 0) {
       memoryChart = new Chart(memoryCanvas.getContext('2d'), {
         type: 'line',
-        data: {labels: memory.labels, datasets: series(memory)},
+        data: {labels: memory.labels, datasets: filteredSeries(memoryLegend, series(memory))},
         options: {
           responsive: true,
           maintainAspectRatio: false,
@@ -434,7 +416,7 @@
     if (cpu.labels && cpu.labels.length > 0 && cpu.datasets.length > 0) {
       cpuChart = new Chart(cpuCanvas.getContext('2d'), {
         type: 'bar',
-        data: {labels: cpu.labels, datasets: cpuSeries()},
+        data: {labels: cpu.labels, datasets: filteredSeries(cpuLegend, cpuSeries())},
         options: {
           responsive: true,
           maintainAspectRatio: false,

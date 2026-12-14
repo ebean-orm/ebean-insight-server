@@ -257,6 +257,7 @@
     const status = zoomDialog.querySelector('.chart-zoom-status');
     let displayedWindow;
     let navigationWindow;
+    let openingWindow;
 
     const currentWindow = function () {
       const current = new URLSearchParams(window.location.search);
@@ -313,6 +314,8 @@
     const openZoom = function (button) {
       const chartId = button.dataset.chartZoom;
       const current = currentWindow();
+      openingWindow = current;
+      range.querySelector('[value="custom"]').hidden = current.preset !== 'custom';
       range.value = current.preset;
       loadFrame(chartId, current.start, current.end);
       zoomDialog.showModal();
@@ -348,6 +351,10 @@
       refreshFrame(end - duration, end);
     });
     range.addEventListener('change', function () {
+      if (range.value === 'custom') {
+        refreshFrame(openingWindow.start, openingWindow.end);
+        return;
+      }
       const minutes = zoomRangeMinutes[range.value];
       if (minutes) {
         const end = Date.now();
@@ -1338,7 +1345,7 @@
 
   const zoomLegendState = function () {
     return Array.from(document.querySelectorAll('.legend-series-toggle')).filter(function (button) {
-      return !button.closest('[hidden]') && !button.closest('.top-chart-legend[hidden]');
+      return !button.closest('[hidden], .jvm-section');
     }).map(function (button) {
       return {
         label: button.dataset.label || '',
