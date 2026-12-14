@@ -702,8 +702,14 @@ window.DashboardCharts = (function () {
     }
   }
 
+  function isolatedPointRadius(context) {
+    const data = context.dataset.data;
+    const i = context.dataIndex;
+    return data[i] != null && data[i - 1] == null && data[i + 1] == null ? 3 : 0;
+  }
+
   return {
-    timeOnly, minutesOfDay, pickIntervalMinutes, buildXScale, tooltipOptions, htmlTooltip,
+    isolatedPointRadius, timeOnly, minutesOfDay, pickIntervalMinutes, buildXScale, tooltipOptions, htmlTooltip,
     hideHtmlTooltip, localize, emptyDataForRange, countsPerMinute, timerRateChart,
     pointerOnHover, durationUnitFor, compactDuration, detailedDuration,
     durationValue, rankingMillis, attachRangeSelection, bindCustomRange, selectionBounds, selectionRangeText,

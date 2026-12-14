@@ -166,11 +166,11 @@
         borderColor: dataset.backgroundColor,
         backgroundColor: dataset.backgroundColor,
         showLine: meanChartType === 'lines',
-        pointRadius: meanChartType === 'lines' ? 0 : 3,
-        pointHoverRadius: meanChartType === 'lines' ? 0 : 5,
+        pointRadius: meanChartType === 'lines' ? window.DashboardCharts.isolatedPointRadius : 3,
+        pointHoverRadius: meanChartType === 'lines' ? window.DashboardCharts.isolatedPointRadius : 5,
         borderWidth: meanChartType === 'lines' ? 2 : 1,
         tension: 0.15,
-        spanGaps: meanChartType === 'lines',
+        spanGaps: false,
         pointStyle: 'circle'
       };
     });
@@ -182,11 +182,11 @@
         borderColor: dataset.backgroundColor,
         backgroundColor: dataset.backgroundColor,
         showLine: meanChartType === 'lines',
-        pointRadius: meanChartType === 'lines' ? 0 : 2,
-        pointHoverRadius: meanChartType === 'lines' ? 0 : 4,
+        pointRadius: meanChartType === 'lines' ? window.DashboardCharts.isolatedPointRadius : 2,
+        pointHoverRadius: meanChartType === 'lines' ? window.DashboardCharts.isolatedPointRadius : 4,
         borderWidth: meanChartType === 'lines' ? 2 : 1,
         tension: 0.15,
-        spanGaps: meanChartType === 'lines',
+        spanGaps: false,
         pointStyle: 'triangle'
       };
     });

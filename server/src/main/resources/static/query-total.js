@@ -1138,11 +1138,11 @@
           borderColor: ds.backgroundColor,
           backgroundColor: ds.backgroundColor,
           showLine: meanMaxView === 'lines',
-          pointRadius: meanMaxView === 'lines' ? 0 : 3,
-          pointHoverRadius: meanMaxView === 'lines' ? 0 : 5,
+          pointRadius: meanMaxView === 'lines' ? window.DashboardCharts.isolatedPointRadius : 3,
+          pointHoverRadius: meanMaxView === 'lines' ? window.DashboardCharts.isolatedPointRadius : 5,
           borderWidth: meanMaxView === 'lines' ? 2 : 1,
           tension: 0.15,
-          spanGaps: meanMaxView === 'lines',
+          spanGaps: false,
           pointStyle: 'circle'
         });
       });
@@ -1156,11 +1156,11 @@
           borderColor: ds.backgroundColor,
           backgroundColor: ds.backgroundColor,
           showLine: meanMaxView === 'lines',
-          pointRadius: meanMaxView === 'lines' ? 0 : 2,
-          pointHoverRadius: meanMaxView === 'lines' ? 0 : 4,
+          pointRadius: meanMaxView === 'lines' ? window.DashboardCharts.isolatedPointRadius : 2,
+          pointHoverRadius: meanMaxView === 'lines' ? window.DashboardCharts.isolatedPointRadius : 4,
           borderWidth: meanMaxView === 'lines' ? 2 : 1,
           tension: 0.15,
-          spanGaps: meanMaxView === 'lines',
+          spanGaps: false,
           pointStyle: 'triangle'
         });
       });
