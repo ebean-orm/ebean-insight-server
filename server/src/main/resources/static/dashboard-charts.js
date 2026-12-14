@@ -451,11 +451,24 @@ window.DashboardCharts = (function () {
     update();
   }
 
-  function renderSeriesLegend(container, chart) {
+  function renderSeriesLegend(container, chart, selection) {
     if (!container || !chart) {
       return;
     }
     container.replaceChildren();
+    if (selection) {
+      let changed = false;
+      chart.data.datasets.forEach(function (dataset, index) {
+        const visible = selection.solo === null ? !selection.hidden.has(dataset.label) : selection.solo === dataset.label;
+        if (chart.isDatasetVisible(index) !== visible) {
+          chart.setDatasetVisibility(index, visible);
+          changed = true;
+        }
+      });
+      if (changed) {
+        chart.update('none');
+      }
+    }
     const updateButtons = function () {
       container.querySelectorAll('.legend-series-toggle').forEach(function (button) {
         button.setAttribute('aria-pressed', String(chart.isDatasetVisible(Number(button.dataset.index))));
@@ -476,12 +489,26 @@ window.DashboardCharts = (function () {
       button.addEventListener('click', function (event) {
         if (event.ctrlKey || event.metaKey) {
           chart.setDatasetVisibility(index, !chart.isDatasetVisible(index));
+          if (selection) {
+            selection.solo = null;
+            chart.data.datasets.forEach(function (item, i) {
+              if (chart.isDatasetVisible(i)) {
+                selection.hidden.delete(item.label);
+              } else {
+                selection.hidden.add(item.label);
+              }
+            });
+          }
         } else {
           const onlyThisSeries = chart.data.datasets.every(function (_, datasetIndex) {
             return datasetIndex === index
               ? chart.isDatasetVisible(datasetIndex)
               : !chart.isDatasetVisible(datasetIndex);
           });
+          if (selection) {
+            selection.solo = onlyThisSeries ? null : dataset.label;
+            selection.hidden.clear();
+          }
           chart.data.datasets.forEach(function (_, datasetIndex) {
             chart.setDatasetVisibility(datasetIndex, onlyThisSeries || datasetIndex === index);
           });

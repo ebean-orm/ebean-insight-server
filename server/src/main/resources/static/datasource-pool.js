@@ -7,10 +7,7 @@
   }
 
   let data = window.DashboardCharts.localize(JSON.parse(dataElement.textContent));
-  if (!data.labels || data.labels.length === 0) {
-    return;
-  }
-
+  const selection = {solo: null, hidden: new Set()};
   let chart = null;
   const tooltip = function () {
     return window.DashboardCharts.htmlTooltip(data.labels, 'datasource-pool-tooltip', function (point) {
@@ -37,6 +34,10 @@
   };
 
   const render = function () {
+    if (!data.labels.length) {
+      chart = null;
+      return;
+    }
     chart = new Chart(canvas.getContext('2d'), {
     type: 'bar',
     data: {
@@ -72,7 +73,7 @@
       }
     }
     });
-    window.DashboardCharts.renderSeriesLegend(legend, chart);
+    window.DashboardCharts.renderSeriesLegend(legend, chart, selection);
   };
 
   render();
@@ -83,11 +84,15 @@
   });
   window.addEventListener('insight-top-data', function (event) {
     const next = event.detail.datasourcePool;
-    if (!next || !chart) {
+    if (!next) {
       return;
     }
     data = window.DashboardCharts.localize(!next.labels.length && event.detail.timeRange
       ? window.DashboardCharts.emptyDataForRange(data, event.detail.timeRange) : next);
+    if (!chart) {
+      render();
+      return;
+    }
     chart.data.labels = data.labels;
     chart.data.datasets = datasets();
     chart.options.plugins.tooltip = tooltip();
@@ -96,7 +101,7 @@
       window.DashboardCharts.buildXScale(data.labels, data.bucketMinutes),
       {stacked: true});
     chart.update('none');
-    window.DashboardCharts.renderSeriesLegend(legend, chart);
+    window.DashboardCharts.renderSeriesLegend(legend, chart, selection);
   });
   window.addEventListener('insight-theme-change', function () {
     window.DashboardCharts.hideHtmlTooltip('datasource-pool-tooltip');

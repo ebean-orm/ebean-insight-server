@@ -795,7 +795,7 @@
   }
 
   const updateLegend = function () {
-    document.querySelectorAll('.legend-series-toggle:not(.timer-dashboard-series-toggle):not(.jvm-series-toggle)').forEach(function (button) {
+    document.querySelectorAll('.top-primary-grid .legend-series-toggle').forEach(function (button) {
       button.setAttribute('aria-pressed', String(visible.get(button.dataset.label)));
     });
   };
@@ -843,7 +843,7 @@
     });
   };
 
-  document.querySelectorAll('.legend-series-toggle:not(.timer-dashboard-series-toggle):not(.jvm-series-toggle)')
+  document.querySelectorAll('.top-primary-grid .legend-series-toggle')
     .forEach(bindLegendButton);
 
   const barBtn = document.getElementById('chart-type-bar');
@@ -1345,7 +1345,7 @@
 
   const zoomLegendState = function () {
     return Array.from(document.querySelectorAll('.legend-series-toggle')).filter(function (button) {
-      return !button.closest('[hidden], .jvm-section');
+      return !button.closest('[hidden], .jvm-section, .datasource-pool-section');
     }).map(function (button) {
       return {
         label: button.dataset.label || '',
