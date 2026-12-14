@@ -221,6 +221,34 @@ class TopTimeseriesQueryTest {
   }
 
   @Test
+  void metricDetailIncludesHashBreakdownAndFamilyBeforeTheTenMinuteRollup() {
+    final String app = APP + "-detail-" + System.nanoTime();
+    final Instant to = eventMinute.truncatedTo(ChronoUnit.HOURS).minus(1, ChronoUnit.HOURS).plus(7, ChronoUnit.MINUTES);
+    seedMinute(app, ENV, to, """
+      {"name":"ebean.query","tags":"label:Order.find","hash":"detailRoot","count":1,"total":9000,"mean":9000,"max":9000},
+      {"name":"ebean.query","tags":"label:Order.find.items","hash":"detailItems","count":2,"total":4000,"mean":2000,"max":2000}
+      """);
+    awaitTimedEntries(app, "ebean.query", 2);
+    new Rollup(database, to).rollup();
+    for (String range : List.of("range=4h", "from=" + to.minus(4, ChronoUnit.HOURS) + "&to=" + to)) {
+      final var response = httpClient.request()
+        .path("ux/metric-detail/data?app=" + app + "&env=" + ENV + "&label=Order.find.items&" + range)
+        .GET().asString();
+      assertThat(response.statusCode()).isEqualTo(200);
+      final var detail = Jsonb.builder().build().type(Object.class).map().fromJson(response.body());
+      assertThat(detail.get("hasData")).isEqualTo(true);
+      final var datasets = (List<?>) ((Map<?, ?>) detail.get("total")).get("datasets");
+      assertThat(datasets).extracting(d -> (String) ((Map<?, ?>) d).get("label")).containsExactly("detailItems");
+      assertThat((List<?>) detail.get("hashBreakdown")).singleElement().satisfies(row -> {
+        assertThat(((Map<?, ?>) row).get("hash")).isEqualTo("detailItems");
+        assertThat(((Map<?, ?>) row).get("totalMs")).isEqualTo("4");
+      });
+      assertThat((List<?>) detail.get("family")).extracting(row -> (String) ((Map<?, ?>) row).get("label"))
+        .containsExactly("Order.find", "Order.find.items");
+    }
+  }
+
+  @Test
   void dashboardRankingsIncludeMinutesBeforeTheNextTenMinuteRollup() {
     final String app = APP + "-rank-" + System.nanoTime();
     final Instant to = eventMinute.truncatedTo(ChronoUnit.HOURS).minus(1, ChronoUnit.HOURS).plus(7, ChronoUnit.MINUTES);

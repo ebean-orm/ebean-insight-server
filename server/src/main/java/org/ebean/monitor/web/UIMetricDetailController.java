@@ -12,7 +12,7 @@ import io.avaje.jsonb.Jsonb;
 import org.ebean.monitor.v1.model.Env;
 import org.ebean.monitor.v1.model.QueryPlanSummary;
 import org.ebean.monitor.v1.model.TopGroup;
-import org.ebean.monitor.v1.model.MetricTimeseriesTop;
+import org.ebean.monitor.v1.web.TimeWindow;
 import org.ebean.monitor.v1.web.V1QueryService;
 import org.ebean.monitor.web.RangeOptions.RangeOption;
 import org.ebean.monitor.web.view.Breadcrumb;
@@ -136,24 +136,17 @@ public class UIMetricDetailController {
     }
 
     final String env = selectedEnv.isBlank() ? null : selectedEnv;
-    final MetricTimeseriesTop hashTimeseries = from == null
-      ? service.getLabelHashTimeseries(
-        app, label, METRIC_NAME, (long) range.minutes(), null, HASH_BREAKDOWN_LIMIT, env)
-      : service.getLabelHashTimeseries(
-        app, label, METRIC_NAME, HASH_BREAKDOWN_LIMIT, env, from, to);
-    if (hashTimeseries.series().isEmpty()) {
+    final TimeWindow window = from == null
+      ? TimeWindow.of(null, null, range.minutes()) : TimeWindow.between(from, to);
+    final var detail = service.getLabelHashDetail(app, label, METRIC_NAME, window, HASH_BREAKDOWN_LIMIT, env);
+    if (detail.hashes().isEmpty()) {
       return emptyMetricDetailData();
     }
 
-    final List<TopGroup> hashGroups = from == null
-      ? service.topAppMetrics(app, "hash", METRIC_NAME, label,
-        null, null, "total", (long) range.minutes(), null, HASH_BREAKDOWN_LIMIT, null, env)
-      : service.topAppMetrics(app, "hash", METRIC_NAME, label,
-        null, null, "total", HASH_BREAKDOWN_LIMIT, null, env, from, to);
     final Map<String, String> colorByHash = new HashMap<>();
-    final List<HashRow> hashBreakdown = new ArrayList<>(hashGroups.size());
+    final List<HashRow> hashBreakdown = new ArrayList<>(detail.hashes().size());
     int colorIndex = 0;
-    for (TopGroup g : hashGroups) {
+    for (TopGroup g : detail.hashes()) {
       final String color = Palette.colorFor(colorIndex++);
       colorByHash.put(g.key(), color);
       hashBreakdown.add(new HashRow(g.key(), color,
@@ -162,7 +155,7 @@ public class UIMetricDetailController {
         hasSql(g.sql()) ? UIQueryTotalController.queryHashUrl(
           app, selectedEnv, range.key(), label, g.key(), from, to) : null));
     }
-    final BucketCharts.HashCharts charts = BucketCharts.buildHashCharts(hashTimeseries, colorByHash);
+    final BucketCharts.HashCharts charts = BucketCharts.buildHashCharts(detail.timeseries(), colorByHash);
 
     // Plans are recent by collection time, independent of the selected metric range.
     final List<QueryPlanSummary> plans = service.listPlans(app, env, label, null, null, null,
@@ -175,7 +168,7 @@ public class UIMetricDetailController {
         Boolean.TRUE.equals(p.shapeChanged()), colorByHash.getOrDefault(p.hash(), Palette.OTHER_COLOR)))
       .toList();
 
-    final List<FamilyRow> family = buildFamily(app, label, range, env, from, to, timezone);
+    final List<FamilyRow> family = buildFamily(app, label, range, env, window, from, to, timezone);
     return new MetricDetailData(true, charts.total(), charts.mean(), charts.max(), charts.count(),
       hashBreakdown, recentPlans, family);
   }
@@ -192,11 +185,9 @@ public class UIMetricDetailController {
    * (no dots beyond the root, or no sibling/descendant data in this window).
    */
   private List<FamilyRow> buildFamily(String app, String label, RangeOption range, @Nullable String env,
-                                      @Nullable Instant from, @Nullable Instant to, String timezone) {
+                                      TimeWindow window, @Nullable Instant from, @Nullable Instant to, String timezone) {
     final String root = LabelFamily.rootOf(label);
-    final List<TopGroup> familyGroups = from == null
-      ? service.topLabelFamily(app, root, METRIC_NAME, (long) range.minutes(), env, FAMILY_LIMIT)
-      : service.topLabelFamily(app, root, METRIC_NAME, env, FAMILY_LIMIT, from, to);
+    final List<TopGroup> familyGroups = service.topLabelFamily(app, root, METRIC_NAME, window, env, FAMILY_LIMIT);
     if (familyGroups.size() <= 1) {
       return List.of();
     }

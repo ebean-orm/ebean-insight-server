@@ -615,35 +615,38 @@ public final class V1QueryService {
                                                     @Nullable Long sinceMinutes, @Nullable Long sinceHours,
                                                     @Nullable Integer seriesLimit, @Nullable String env) {
     final TimeWindow window = TimeWindow.of(sinceMinutes, sinceHours, DEFAULT_TOP_WINDOW_MINUTES);
-    return getLabelHashTimeseries(appName, label, name, window, seriesLimit, env);
+    return getLabelHashDetail(appName, label, name, window, seriesLimit, env).timeseries();
   }
 
   /** Per-hash label time-series over an absolute time window. */
   public MetricTimeseriesTop getLabelHashTimeseries(String appName, String label, String name,
                                                     @Nullable Integer seriesLimit, @Nullable String env,
                                                     Instant from, Instant to) {
-    return getLabelHashTimeseries(appName, label, name, TimeWindow.between(from, to), seriesLimit, env);
+    return getLabelHashDetail(appName, label, name, TimeWindow.between(from, to), seriesLimit, env).timeseries();
   }
 
-  private MetricTimeseriesTop getLabelHashTimeseries(String appName, String label, String name,
-                                                     TimeWindow window, @Nullable Integer seriesLimit,
-                                                     @Nullable String env) {
+  /** Chart buckets and the ranked hashes used to build them. */
+  public record LabelHashDetail(MetricTimeseriesTop timeseries, List<TopGroup> hashes) {}
+
+  /** Load the per-hash chart and breakdown from the same timer rollup and ranking. */
+  public LabelHashDetail getLabelHashDetail(String appName, String label, String name, TimeWindow window,
+                                            @Nullable Integer seriesLimit, @Nullable String env) {
     final long minutes = window.minutes();
     final String table = topTimeseriesTableFor(minutes);
     final long bucketMinutes = topBucketMinutesFor(minutes, table);
     final DApp app = findApp(appName);
     if (app == null || isBlank(label)) {
-      return emptyTimeseriesTop(appName, minutes, bucketMinutes);
+      return new LabelHashDetail(emptyTimeseriesTop(appName, minutes, bucketMinutes), List.of());
     }
     final Integer envId = resolveEnvId(env);
     if (envFilterMisses(env, envId)) {
-      return emptyTimeseriesTop(app.getName(), minutes, bucketMinutes);
+      return new LabelHashDetail(emptyTimeseriesTop(app.getName(), minutes, bucketMinutes), List.of());
     }
 
-    final List<TopGroup> hashGroups = topAppMetrics(appName, "hash", name, label, null, null,
-      "total", window, seriesLimit, null, env);
+    final List<TopGroup> hashGroups = runTopQuery(app, "hash", name, label, null, null, "total",
+      window, null, env, false, clampLimit(seriesLimit), null, table);
     if (hashGroups.isEmpty()) {
-      return emptyTimeseriesTop(app.getName(), minutes, bucketMinutes);
+      return new LabelHashDetail(emptyTimeseriesTop(app.getName(), minutes, bucketMinutes), List.of());
     }
     final List<RankedLabel> ranked = hashGroups.stream()
       .map(g -> new RankedLabel(g.key(), 1L, g.totalMicros()))
@@ -671,12 +674,12 @@ public final class V1QueryService {
         .buckets(otherBuckets)
         .build());
     }
-    return MetricTimeseriesTop.builder()
+    return new LabelHashDetail(MetricTimeseriesTop.builder()
       .app(app.getName())
       .windowMinutes(minutes)
       .bucketMinutes(bucketMinutes)
       .series(series)
-      .build();
+      .build(), hashGroups);
   }
 
   public List<TopGroup> topAppMetrics(String appName, @Nullable String by, @Nullable String name,
@@ -744,7 +747,7 @@ public final class V1QueryService {
       return List.of();
     }
     return runTopQuery(app, "label", name, null, null, null, orderBy,
-      window, null, env, false, clampLimit(limit), grouping);
+      window, null, env, false, clampLimit(limit), grouping, topTimeseriesTableFor(window.minutes()));
   }
 
   private List<TopGroup> topAppMetrics(String appName, @Nullable String by, @Nullable String name,
@@ -757,7 +760,7 @@ public final class V1QueryService {
       return List.of();
     }
     return runTopQuery(app, by, name, label, kind, type, orderBy,
-      window, planCapable, env, false, clampLimit(limit), null);
+      window, planCapable, env, false, clampLimit(limit), null, timedTableFor(window.minutes()));
   }
 
   public List<TopGroup> topMetrics(@Nullable String by, @Nullable String name,
@@ -768,7 +771,7 @@ public final class V1QueryService {
                                    @Nullable String env, @Nullable Boolean allApps) {
     final TimeWindow window = TimeWindow.of(sinceMinutes, sinceHours, DEFAULT_TOP_WINDOW_MINUTES);
     return runTopQuery(null, by, name, label, kind, type, orderBy,
-      window, planCapable, env, allApps, clampLimit(limit), null);
+      window, planCapable, env, allApps, clampLimit(limit), null, timedTableFor(window.minutes()));
   }
 
   /**
@@ -783,23 +786,24 @@ public final class V1QueryService {
    */
   public List<TopGroup> topLabelFamily(String appName, String root, @Nullable String name,
                                        long windowMinutes, @Nullable String env, @Nullable Integer limit) {
-    final DApp app = findApp(appName);
-    if (app == null || isBlank(root)) {
-      return List.of();
-    }
-    final TimeWindow window = TimeWindow.of(windowMinutes, null, DEFAULT_TOP_WINDOW_MINUTES);
-    return runLabelFamilyQuery(app, root, name, window, env, clampLimit(limit));
+    return topLabelFamily(appName, root, name, TimeWindow.of(windowMinutes, null, DEFAULT_TOP_WINDOW_MINUTES), env, limit);
   }
 
   /** Query-family groups over an absolute time window. */
   public List<TopGroup> topLabelFamily(String appName, String root, @Nullable String name,
                                        @Nullable String env, @Nullable Integer limit,
                                        Instant from, Instant to) {
+    return topLabelFamily(appName, root, name, TimeWindow.between(from, to), env, limit);
+  }
+
+  /** Query-family groups for the same resolved window as the hash chart. */
+  public List<TopGroup> topLabelFamily(String appName, String root, @Nullable String name,
+                                       TimeWindow window, @Nullable String env, @Nullable Integer limit) {
     final DApp app = findApp(appName);
     if (app == null || isBlank(root)) {
       return List.of();
     }
-    return runLabelFamilyQuery(app, root, name, TimeWindow.between(from, to), env, clampLimit(limit));
+    return runLabelFamilyQuery(app, root, name, window, env, clampLimit(limit));
   }
 
   /**
@@ -2154,7 +2158,7 @@ public final class V1QueryService {
                                      @Nullable String orderBy,
                                      TimeWindow window, @Nullable Boolean planCapable,
                                      @Nullable String env, @Nullable Boolean allApps, int limit,
-                                     @Nullable SeriesGrouping grouping) {
+                                     @Nullable SeriesGrouping grouping, String timerTable) {
     final Integer envId = resolveEnvId(env);
     if (envFilterMisses(env, envId)) {
       return List.of();
@@ -2167,8 +2171,7 @@ public final class V1QueryService {
     final String sortKey = resolveOrderBy(orderBy);
     final boolean gauge = "value".equals(sortKey);
     final long minutes = window.minutes();
-    final String table = gauge ? gaugeTableFor(minutes)
-      : grouping == null ? timedTableFor(minutes) : topTimeseriesTableFor(minutes);
+    final String table = gauge ? gaugeTableFor(minutes) : timerTable;
 
     // byKey is validated to a safe identifier charset by resolveBy, so the tag
     // expression is safe to inline. It must be inlined (not bound) so the
@@ -2269,7 +2272,7 @@ public final class V1QueryService {
       return List.of();
     }
     final long minutes = window.minutes();
-    final String table = timedTableFor(minutes);
+    final String table = topTimeseriesTableFor(minutes);
     final String tagExpr = "m.tags ->> 'label'";
 
     final String sql = ("""
