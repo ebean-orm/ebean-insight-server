@@ -94,6 +94,12 @@ window.DashboardCharts = (function () {
     };
   }
 
+  function countsPerMinute(values, coveredMinutes) {
+    return values.map(function (value, index) {
+      return value !== null && coveredMinutes[index] > 0 ? value / coveredMinutes[index] : null;
+    });
+  }
+
   function minutesOfDay(label) {
     const [hh, mm] = timeOnly(label).split(':');
     return Number(hh) * 60 + Number(mm);
@@ -593,7 +599,7 @@ window.DashboardCharts = (function () {
 
   return {
     timeOnly, minutesOfDay, pickIntervalMinutes, buildXScale, tooltipOptions, htmlTooltip,
-    hideHtmlTooltip, localize, emptyDataForRange,
+    hideHtmlTooltip, localize, emptyDataForRange, countsPerMinute,
     pointerOnHover, durationUnitFor, compactDuration, detailedDuration,
     durationValue, attachRangeSelection, selectionBounds,
     themeColors, applyTheme, crosshair, setSharedCrosshairTimestamp, renderSeriesLegend,

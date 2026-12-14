@@ -26,12 +26,6 @@
     let data = window.DashboardCharts.localize(JSON.parse(dataElement.textContent));
     let chart = null;
     const stacked = config.id === 'http-errors-by-route';
-    const bucketMinutes = function () {
-      return Math.max(1, Number(data.bucketMinutes) || 1);
-    };
-    const responseRatePerMinute = function (value) {
-      return value === null ? null : Number(value) / bucketMinutes();
-    };
 
     const tooltip = function () {
       return window.DashboardCharts.htmlTooltip(data.labels, tooltipId, function (point) {
@@ -47,7 +41,7 @@
       return data.datasets.map(function (dataset) {
         return {
           label: dataset.label,
-          data: dataset.data.map(responseRatePerMinute),
+          data: window.DashboardCharts.countsPerMinute(dataset.data, data.coveredMinutes),
           backgroundColor: dataset.backgroundColor,
           borderColor: getComputedStyle(document.body).backgroundColor,
           categoryPercentage: 1,

@@ -491,7 +491,7 @@ public class UIQueryTotalController {
 
     final List<Long> timestamps = firstBuckets.stream().map(bucket -> bucket.eventTime().toEpochMilli()).toList();
     final ChartData chartData = queryData
-      ? new ChartData(labels, timestamps, datasets, data.bucketMinutes())
+      ? new ChartData(labels, timestamps, datasets, data.bucketMinutes(), List.of())
       : emptyDataChart();
     final ChartData meanMaxMean = queryData ? derivedChartData(data, false) : emptyDataChart();
     final ChartData meanMaxMax = queryData ? derivedChartData(data, true) : emptyDataChart();
@@ -532,12 +532,13 @@ public class UIQueryTotalController {
     final ChartData httpRouteMax = httpServerDashboard
       ? timerChartData(httpRouteData, "max") : emptyDataChart();
     final ChartData httpRouteCount = httpServerDashboard
-      ? timerChartData(httpRouteData, "count") : emptyDataChart();
-    final ChartData http2xx = httpStatusClassChartData(httpStatusClassData, "2xx");
-    final ChartData http4xx = httpStatusClassChartData(httpStatusClassData, "4xx");
-    final ChartData http5xx = httpStatusClassChartData(httpStatusClassData, "5xx");
+      ? timerChartData(httpRouteData, "countRate", false, from) : emptyDataChart();
+    final ChartData statusClasses = timerChartData(httpStatusClassData, "countRate", true, from);
+    final ChartData http2xx = httpStatusClassChartData(statusClasses, "2xx");
+    final ChartData http4xx = httpStatusClassChartData(statusClasses, "4xx");
+    final ChartData http5xx = httpStatusClassChartData(statusClasses, "5xx");
     final ChartData httpErrorsByRoute = httpServerDashboard
-      ? httpErrorRouteChartData(httpErrorRouteData) : emptyDataChart();
+      ? httpErrorRouteChartData(httpErrorRouteData, from) : emptyDataChart();
     final List<String> httpRouteGroups = httpRouteData.series().stream()
       .map(MetricTimeseriesTopSeries::group).toList();
     final ChartData httpRouteTopByTime = showHttpRouteTopRankings
@@ -757,7 +758,7 @@ public class UIQueryTotalController {
         poolSizeValues(series.buckets()),
         poolSizeColor(colorIndex++)));
     }
-    return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
+    return new ChartData(labels, timestamps, datasets, data.bucketMinutes(), List.of());
   }
 
   static List<Long> poolSizeValues(List<MetricTimeBucket> buckets) {
@@ -792,7 +793,7 @@ public class UIQueryTotalController {
         poolTimingValues(series.buckets()),
         timingColor(series.group(), poolColors)))
       .toList();
-    return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
+    return new ChartData(labels, timestamps, datasets, data.bucketMinutes(), List.of());
   }
 
   static List<Long> poolTimingValues(List<MetricTimeBucket> buckets) {
@@ -837,12 +838,15 @@ public class UIQueryTotalController {
   }
 
   static @Nullable Long millisPerMinute(MetricTimeBucket bucket, long bucketMinutes, long sourceMinutes, Instant windowStart) {
-    final Instant end = bucket.eventTime();
+    final long minutes = bucketCoverageMinutes(bucket.eventTime(), bucketMinutes, sourceMinutes, windowStart);
+    return minutes == 0 ? null : bucket.total() / (minutes * 1000);
+  }
+
+  private static long bucketCoverageMinutes(Instant end, long bucketMinutes, long sourceMinutes, Instant windowStart) {
     final long displayStep = bucketMinutes * 60;
     final long displayStart = Math.floorDiv(end.minusNanos(1).getEpochSecond(), displayStep) * displayStep;
     final long start = Math.max(displayStart, windowStart.getEpochSecond());
-    final long minutes = coveredSeconds(start, end.getEpochSecond(), sourceMinutes) / 60;
-    return minutes == 0 ? null : bucket.total() / (minutes * 1000);
+    return coveredSeconds(start, end.getEpochSecond(), sourceMinutes) / 60;
   }
 
   private static long windowCoverageSeconds(@Nullable Instant from, @Nullable Instant to, long windowMinutes,
@@ -878,7 +882,7 @@ public class UIQueryTotalController {
         return switch (mode) {
           case "mean" -> bucket.count() == 0L ? null : (bucket.total() / bucket.count()) / 1000L;
           case "max" -> bucket.count() == 0L ? null : bucket.max() / 1000L;
-          case "count" -> bucket.count();
+          case "count", "countRate" -> bucket.count();
           default -> millisPerMinute(bucket, data.bucketMinutes(), sourceMinutes, windowStart);
         };
       }).toList();
@@ -887,11 +891,14 @@ public class UIQueryTotalController {
         : Palette.colorFor(colorIndex++);
       datasets.add(new ChartData.ChartDataset(series.group(), values, color));
     }
-    return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
+    final List<Long> coveredMinutes = "countRate".equals(mode) ? firstBuckets.stream()
+      .map(bucket -> bucketCoverageMinutes(bucket.eventTime(), data.bucketMinutes(), sourceMinutes, windowStart))
+      .toList() : List.of();
+    return new ChartData(labels, timestamps, datasets, data.bucketMinutes(), coveredMinutes);
   }
 
-  private ChartData httpErrorRouteChartData(MetricTimeseriesTop data) {
-    final ChartData countData = timerChartData(data, "count");
+  private ChartData httpErrorRouteChartData(MetricTimeseriesTop data, @Nullable Instant from) {
+    final ChartData countData = timerChartData(data, "countRate", false, from);
     final List<ChartData.ChartDataset> datasets = new ArrayList<>();
     int fourXxIndex = 0;
     int fiveXxIndex = 0;
@@ -908,14 +915,13 @@ public class UIQueryTotalController {
       datasets.add(new ChartData.ChartDataset(
         group, dataset.data(), Palette.httpErrorRouteColor(group, colorIndex)));
     }
-    return new ChartData(countData.labels(), countData.timestamps(), datasets, countData.bucketMinutes());
+    return new ChartData(countData.labels(), countData.timestamps(), datasets, countData.bucketMinutes(), countData.coveredMinutes());
   }
 
-  private ChartData httpStatusClassChartData(MetricTimeseriesTop data, String statusClass) {
-    final ChartData allClasses = timerChartData(data, "count", true, null);
+  private ChartData httpStatusClassChartData(ChartData allClasses, String statusClass) {
     return new ChartData(allClasses.labels(), allClasses.timestamps(),
       allClasses.datasets().stream().filter(dataset -> statusClass.equals(dataset.label())).toList(),
-      allClasses.bucketMinutes());
+      allClasses.bucketMinutes(), allClasses.coveredMinutes());
   }
 
   private ChartData jvmMemoryChartData(MetricTimeseriesTop rss, MetricTimeseriesTop heap) {
@@ -978,7 +984,7 @@ public class UIQueryTotalController {
           series.group() + " · " + metric.label(), values, color));
       }
     }
-    return new ChartData(labels, timestamps, datasets, first.bucketMinutes());
+    return new ChartData(labels, timestamps, datasets, first.bucketMinutes(), List.of());
   }
 
   private ChartData jvmCpuChartData(MetricTimeseriesTop user, MetricTimeseriesTop system,
@@ -1022,7 +1028,7 @@ public class UIQueryTotalController {
           Palette.colorFor(0)));
       }
     }
-    return new ChartData(labels, timestamps, datasets, first.bucketMinutes());
+    return new ChartData(labels, timestamps, datasets, first.bucketMinutes(), List.of());
   }
 
   static ChartData jvmGcChartData(MetricTimeseriesTop data) {
@@ -1044,7 +1050,7 @@ public class UIQueryTotalController {
           .toList(),
         Palette.colorFor(0)))
       .toList();
-    return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
+    return new ChartData(labels, timestamps, datasets, data.bucketMinutes(), List.of());
   }
 
   private static Map<String, MetricTimeseriesTopSeries> seriesByPod(MetricTimeseriesTop data) {
@@ -1108,7 +1114,7 @@ public class UIQueryTotalController {
         .toList();
       datasets.add(new ChartData.ChartDataset(s.group(), values, color));
     }
-    return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
+    return new ChartData(labels, timestamps, datasets, data.bucketMinutes(), List.of());
   }
 
   private ChartData countChartData(MetricTimeseriesTop data) {
@@ -1126,7 +1132,7 @@ public class UIQueryTotalController {
       final List<Long> values = s.buckets().stream().map(MetricTimeBucket::count).toList();
       datasets.add(new ChartData.ChartDataset(s.group(), values, color));
     }
-    return new ChartData(labels, timestamps, datasets, data.bucketMinutes());
+    return new ChartData(labels, timestamps, datasets, data.bucketMinutes(), List.of());
   }
 
   private ChartData rankingChartData(List<TopGroup> groups, boolean mean) {
@@ -1135,7 +1141,7 @@ public class UIQueryTotalController {
       .map(g -> (mean ? g.meanMicros() : g.totalMicros()) / 1000L)
       .toList();
     final ChartData chartData = new ChartData(labels, List.of(),
-      List.of(new ChartData.ChartDataset("Top", values, "#b7d5f7")), 0L);
+      List.of(new ChartData.ChartDataset("Top", values, "#b7d5f7")), 0L, List.of());
     return chartData;
   }
 
@@ -1144,7 +1150,7 @@ public class UIQueryTotalController {
   }
 
   private static ChartData emptyDataChart() {
-    return new ChartData(List.of(), List.of(), List.of(), 0L);
+    return new ChartData(List.of(), List.of(), List.of(), 0L, List.of());
   }
 
   private static QueryTotalData emptyData() {

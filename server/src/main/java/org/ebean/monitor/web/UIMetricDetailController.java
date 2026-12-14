@@ -181,7 +181,7 @@ public class UIMetricDetailController {
   }
 
   private static MetricDetailData emptyMetricDetailData() {
-    final ChartData empty = new ChartData(List.of(), List.of(), List.of(), 0L);
+    final ChartData empty = new ChartData(List.of(), List.of(), List.of(), 0L, List.of());
     return new MetricDetailData(false, empty, empty, empty, empty, List.of(), List.of(), List.of());
   }
 

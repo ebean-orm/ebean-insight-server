@@ -559,7 +559,7 @@
       return {
         label: point.dataset.label,
         metric: 'Total time',
-        value: window.DashboardCharts.detailedDuration(point.parsed.y)
+        value: window.DashboardCharts.detailedDuration(point.parsed.y) + '/min'
       };
     });
   };
@@ -611,7 +611,7 @@
           x: xScale,
           y: {
             stacked: !isLine,
-            title: {display: true, text: 'Total time (' + durationUnit + ')'},
+            title: {display: true, text: 'Total time (' + durationUnit + '/min)'},
             ticks: {
               callback: function (value) {
                 return window.DashboardCharts.durationValue(value, durationUnit);
@@ -670,7 +670,7 @@
     chart.options.scales.y.ticks.callback = function (value) {
       return window.DashboardCharts.durationValue(value, durationUnit);
     };
-    chart.options.scales.y.title.text = 'Total time (' + durationUnit + ')';
+    chart.options.scales.y.title.text = 'Total time (' + durationUnit + '/min)';
     chart.options.plugins.tooltip = queryTotalTooltip();
     chart.options.plugins.sharedCrosshair = window.DashboardCharts.crosshair(chartData);
     chart.update('none');

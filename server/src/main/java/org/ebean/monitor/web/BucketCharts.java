@@ -39,10 +39,10 @@ final class BucketCharts {
     }
     final ChartData total = new ChartData(labels,
       timestamps(buckets),
-      List.of(new ChartData.ChartDataset("Total (ms)", totalMs, "#4e79a7")), bucketMinutes);
+      List.of(new ChartData.ChartDataset("Total (ms)", totalMs, "#4e79a7")), bucketMinutes, List.of());
     final ChartData mean = new ChartData(labels,
       timestamps(buckets),
-      List.of(new ChartData.ChartDataset("Mean (ms)", meanMs, "#f28e2b")), bucketMinutes);
+      List.of(new ChartData.ChartDataset("Mean (ms)", meanMs, "#f28e2b")), bucketMinutes, List.of());
     return new TotalMean(total, mean);
   }
 
@@ -59,15 +59,15 @@ final class BucketCharts {
     final List<Long> timestamps = timestamps(buckets);
     return new HashCharts(
       new ChartData(labels, timestamps, buildDatasets(timeseries, colors,
-        bucket -> bucket.total() / 1000L), timeseries.bucketMinutes()),
+        bucket -> bucket.total() / 1000L), timeseries.bucketMinutes(), List.of()),
       new ChartData(labels, timestamps, buildDatasets(timeseries, colors,
         bucket -> bucket.count() == 0L ? null : (bucket.total() / 1000L) / bucket.count()),
-        timeseries.bucketMinutes()),
+        timeseries.bucketMinutes(), List.of()),
       new ChartData(labels, timestamps, buildDatasets(timeseries, colors,
         bucket -> bucket.count() == 0L ? null : bucket.max() / 1000L),
-        timeseries.bucketMinutes()),
+        timeseries.bucketMinutes(), List.of()),
       new ChartData(labels, timestamps, buildDatasets(timeseries, colors, MetricTimeBucket::count),
-        timeseries.bucketMinutes()));
+        timeseries.bucketMinutes(), List.of()));
   }
 
   private static List<ChartData.ChartDataset> buildDatasets(

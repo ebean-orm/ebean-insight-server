@@ -84,7 +84,7 @@
       return {
         label: point.dataset.label,
         metric: 'Total time',
-        value: window.DashboardCharts.detailedDuration(point.parsed.y)
+        value: window.DashboardCharts.detailedDuration(point.parsed.y) + '/min'
       };
     });
   };
@@ -101,16 +101,6 @@
           ? Number(point.parsed.y || 0).toLocaleString(undefined, {maximumFractionDigits: 2})
           : window.DashboardCharts.detailedDuration(point.parsed.y)
       };
-    });
-  };
-
-  const countDataValues = function (values) {
-    if (!config.countRateLabel) {
-      return values;
-    }
-    const bucketMinutes = Math.max(1, Number(count.bucketMinutes) || 1);
-    return values.map(function (value) {
-      return value === null ? null : Number(value) / bucketMinutes;
     });
   };
 
@@ -160,7 +150,7 @@
       return count.datasets.map(function (dataset) {
         return {
           label: dataset.label,
-          data: countDataValues(dataset.data),
+          data: config.countRateLabel ? window.DashboardCharts.countsPerMinute(dataset.data, count.coveredMinutes) : dataset.data,
           hidden: !visible.get(dataset.label),
           backgroundColor: dataset.backgroundColor,
           categoryPercentage: 1.0,
@@ -247,7 +237,7 @@
           y: {
             stacked: !line,
             beginAtZero: true,
-            title: {display: true, text: 'Total time (' + totalUnit + ')'},
+            title: {display: true, text: 'Total time (' + totalUnit + '/min)'},
             ticks: {
               callback: function (value) {
                 return window.DashboardCharts.durationValue(value, totalUnit);
@@ -477,7 +467,7 @@
         window.DashboardCharts.buildXScale(total.labels, total.bucketMinutes),
         {stacked: !line});
       const totalUnit = totalDurationUnit();
-      totalChart.options.scales.y.title.text = 'Total time (' + totalUnit + ')';
+      totalChart.options.scales.y.title.text = 'Total time (' + totalUnit + '/min)';
       totalChart.options.scales.y.ticks.callback = function (value) {
         return window.DashboardCharts.durationValue(value, totalUnit);
       };

@@ -2,6 +2,7 @@ package org.ebean.monitor.v1.web;
 
 import io.avaje.http.client.HttpClient;
 import io.avaje.inject.test.InjectTest;
+import io.avaje.jsonb.Jsonb;
 import io.ebean.Database;
 import jakarta.inject.Inject;
 import org.ebean.monitor.domain.query.QDGaugeEntry;
@@ -26,6 +27,7 @@ import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -354,6 +356,16 @@ class TopTimeseriesQueryTest {
       .contains("\"label\":\"5xx\"")
       .contains("\"httpServer5xxRate\":\"0.00\"")
       .contains("\"httpServer5xxPercent\":\"27.27");
+
+    final var partial = httpClient.request()
+      .path("ux/top/data?app=" + APP + "&env=" + ENV + "&from=" + eventMinute.minusSeconds(1)
+        + "&to=" + eventMinute.plusSeconds(1)).GET().asString();
+    assertThat(partial.statusCode()).isEqualTo(200);
+    final var charts = Jsonb.builder().build().type(Object.class).map().fromJson(partial.body());
+    for (String name : List.of("httpRouteCount", "http2xx", "http4xx", "http5xx", "httpErrorsByRoute")) {
+      final var coverage = (List<?>) ((Map<?, ?>) charts.get(name)).get("coveredMinutes");
+      assertThat(coverage).as(name).extracting(n -> ((Number) n).longValue()).containsExactly(1L, 0L);
+    }
 
     final HttpResponse<String> page = httpClient.request()
       .path("ux/top?app=" + APP + "&env=" + ENV + "&range=1h")

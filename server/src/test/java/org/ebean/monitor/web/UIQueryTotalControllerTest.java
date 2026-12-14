@@ -165,14 +165,14 @@ class UIQueryTotalControllerTest {
       List.of("08-19 11:00"),
       List.of(1L),
       List.of(new ChartData.ChartDataset("pool", List.of(1L), "#fff")),
-      1L);
+      1L, List.of());
 
     assertThat(UIQueryTotalController.hasDashboardData(false, chart)).isTrue();
   }
 
   @Test
   void dashboardHasNoDataWhenAllChartsAreEmpty() {
-    var chart = new ChartData(List.of(), List.of(), List.of(), 0L);
+    var chart = new ChartData(List.of(), List.of(), List.of(), 0L, List.of());
 
     assertThat(UIQueryTotalController.hasDashboardData(false, chart)).isFalse();
   }
