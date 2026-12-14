@@ -23,6 +23,7 @@
     const rangeSelectionClear = document.getElementById(config.id + '-range-selection-clear');
     const rate = config.rateKey ? document.getElementById(config.id + '-rate') : null;
     const legend = config.legendId ? document.getElementById(config.legendId) : null;
+    const selection = legend ? {solo: null, hidden: new Set()} : null;
     let data = window.DashboardCharts.localize(JSON.parse(dataElement.textContent));
     let chart = null;
     const stacked = config.id === 'http-errors-by-route';
@@ -87,7 +88,7 @@
         }
       });
       if (legend) {
-        window.DashboardCharts.renderSeriesLegend(legend, chart);
+        window.DashboardCharts.renderSeriesLegend(legend, chart, selection);
       }
     };
 
@@ -140,7 +141,7 @@
       chart.options.plugins.sharedCrosshair = window.DashboardCharts.crosshair(data);
       chart.update('none');
       if (legend) {
-        window.DashboardCharts.renderSeriesLegend(legend, chart);
+        window.DashboardCharts.renderSeriesLegend(legend, chart, selection);
       }
     });
 

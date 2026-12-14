@@ -63,9 +63,6 @@
   let mean = window.DashboardCharts.localize(JSON.parse(meanElement.textContent));
   let max = window.DashboardCharts.localize(JSON.parse(maxElement.textContent));
   let count = window.DashboardCharts.localize(JSON.parse(countElement.textContent));
-  if (!total.labels || total.labels.length === 0) {
-    return;
-  }
 
   const initialUrlState = new URLSearchParams(window.location.search);
   let chartType = initialUrlState.get(statePrefix + 'Chart') === 'line' ? 'line' : 'bar';
@@ -386,25 +383,46 @@
     setChartStateUrl(statePrefix + 'Scale', meanScale === 'logarithmic' ? 'log' : 'linear');
     render();
   });
+  const legends = [totalCanvas, meanMaxCanvas].map(canvas =>
+    canvas.closest('article').querySelector('.timer-dashboard-legend'));
   const updateLegend = function () {
-    document.querySelectorAll('.' + config.seriesClass).forEach(function (button) {
-      const label = button.dataset.label;
-      const dataset = total.datasets.find(function (entry) { return entry.label === label; });
-      const swatch = button.querySelector('.legend-swatch');
-      button.setAttribute('aria-pressed', String(visible.get(label)));
-      if (swatch && dataset) {
-        swatch.style.backgroundColor = dataset.backgroundColor;
+    legends.forEach(function (legend) {
+      let buttons = Array.from(legend.querySelectorAll('.' + config.seriesClass));
+      if (buttons.length !== total.datasets.length || buttons.some((button, i) => button.dataset.label !== total.datasets[i].label)) {
+        buttons = total.datasets.map(function ({label}) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'legend-series-toggle timer-dashboard-series-toggle ' + config.seriesClass;
+          button.dataset.label = label;
+          button.title = label;
+          button.setAttribute('aria-label', 'Toggle ' + label);
+          const swatch = document.createElement('span');
+          swatch.className = 'legend-swatch';
+          button.appendChild(swatch);
+          window.DashboardCharts.appendSeriesLegendLabel(button, label);
+          return button;
+        });
+        legend.replaceChildren(...buttons);
+        window.DashboardCharts.renderSeriesLegendLabelToggle(legend);
       }
+      buttons.forEach(function (button, i) {
+        button.setAttribute('aria-pressed', String(visible.get(button.dataset.label)));
+        button.querySelector('.legend-swatch').style.backgroundColor = total.datasets[i].backgroundColor;
+      });
     });
   };
-  document.querySelectorAll('.' + config.seriesClass).forEach(function (button) {
-    button.addEventListener('click', function (event) {
+  legends.forEach(function (legend) {
+    legend.addEventListener('click', function (event) {
+      const button = event.target.closest('.' + config.seriesClass);
+      if (!button) {
+        return;
+      }
       const label = button.dataset.label;
       if (event.ctrlKey || event.metaKey) {
         visible.set(label, !visible.get(label));
       } else {
-        const onlyThisSeries = Array.from(visible.entries()).every(function (entry) {
-          return entry[0] === label ? entry[1] : !entry[1];
+        const onlyThisSeries = total.datasets.every(function (dataset) {
+          return visible.get(dataset.label) === (dataset.label === label);
         });
         total.datasets.forEach(function (dataset) {
           visible.set(dataset.label, onlyThisSeries || dataset.label === label);
