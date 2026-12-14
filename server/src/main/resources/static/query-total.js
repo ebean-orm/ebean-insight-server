@@ -397,7 +397,7 @@
   let meanMaxChart = null;
   const initialUrlState = new URLSearchParams(window.location.search);
   let chartType = initialUrlState.get('chart') === 'line' ? 'line' : 'bar';
-  let rankingCharts = [];
+  const rankingCharts = [];
   let rankingHoverLabel = null;
   let meanMaxMode = ['both', 'only', 'max', 'count'].includes(initialUrlState.get('mean'))
     ? initialUrlState.get('mean') : 'both';
@@ -485,7 +485,7 @@
       return '';
     }
     const bounds = window.DashboardCharts.selectionBounds(chartData, selectedRange.start, selectedRange.end);
-    return bounds.from.toLocaleString() + ' - ' + bounds.to.toLocaleString();
+    return window.DashboardCharts.selectionRangeText(bounds.from, bounds.to);
   };
 
   const updateSelectionStatus = function () {
@@ -970,7 +970,15 @@
     }
   };
 
-  const renderRankingChart = function (dataId, canvasId, unit) {
+  const rankingColors = function () {
+    const styles = getComputedStyle(document.documentElement);
+    return {
+      backgroundColor: styles.getPropertyValue('--insight-ranking-bar').trim(),
+      hoverBackgroundColor: styles.getPropertyValue('--insight-ranking-hover').trim()
+    };
+  };
+
+  const renderRankingChart = function (dataId, canvasId) {
     const rankingDataEl = document.getElementById(dataId);
     const rankingCanvas = document.getElementById(canvasId);
     if (!rankingDataEl || !rankingCanvas) {
@@ -985,9 +993,6 @@
       return Math.max(max, Number(value) || 0);
     }, 0);
     const durationUnit = window.DashboardCharts.durationUnitFor(maxValue);
-    const styles = getComputedStyle(document.documentElement);
-    const barColor = styles.getPropertyValue('--insight-ranking-bar').trim();
-    const hoverColor = styles.getPropertyValue('--insight-ranking-hover').trim();
     const colorsByLabel = new Map(chartData.datasets.map(function (entry) {
       return [entry.label, entry.backgroundColor];
     }));
@@ -1018,8 +1023,7 @@
         datasets: [{
           label: dataset.label,
           data: dataset.data,
-          backgroundColor: barColor,
-          hoverBackgroundColor: hoverColor,
+          ...rankingColors(),
           borderWidth: 0,
           barPercentage: 1.0,
           categoryPercentage: 1.0,
@@ -1332,15 +1336,6 @@
     });
   }
 
-  const redrawRankingCharts = function () {
-    rankingCharts.forEach(function (entry) {
-      entry.chart.destroy();
-    });
-    rankingCharts = [];
-    renderRankingChart('top-by-time-data', 'top-by-time-chart', 'ms');
-    renderRankingChart('top-by-mean-data', 'top-by-mean-chart', 'ms');
-  };
-
   const updatePrimaryLegends = function (legend) {
     document.querySelectorAll('.top-chart-legend:not(.timer-dashboard-legend):not(.web-api-legend):not(.jvm-legend)').forEach(function (container) {
       container.replaceChildren();
@@ -1508,7 +1503,11 @@
     window.DashboardCharts.applyTheme();
     render(chartType);
     renderMeanMaxChart(meanMaxMode, meanMaxScale);
-    redrawRankingCharts();
+    const colors = rankingColors();
+    rankingCharts.forEach(function (entry) {
+      Object.assign(entry.chart.data.datasets[0], colors);
+      entry.chart.update('none');
+    });
   });
 
   selectedRange = selectionFromUrl();
@@ -1516,5 +1515,6 @@
   selectType(chartType);
   updateLegend();
   renderMeanMaxChart(meanMaxMode, meanMaxScale);
-  redrawRankingCharts();
+  renderRankingChart('top-by-time-data', 'top-by-time-chart');
+  renderRankingChart('top-by-mean-data', 'top-by-mean-chart');
 })();

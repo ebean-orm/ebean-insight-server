@@ -37,7 +37,13 @@ window.DashboardCharts = (function () {
     if (select) {
       return select.value === 'utc' ? 'UTC' : undefined;
     }
+
     return new URL(window.location.href).searchParams.get('tz') === 'utc' ? 'UTC' : undefined;
+  }
+
+  function selectionRangeText(from, to) {
+    const options = {timeZone: timeZone()};
+    return new Date(from).toLocaleString(undefined, options) + ' - ' + new Date(to).toLocaleString(undefined, options);
   }
 
   const timeZoneSelect = document.getElementById('time-zone-select');
@@ -621,7 +627,7 @@ window.DashboardCharts = (function () {
     timeOnly, minutesOfDay, pickIntervalMinutes, buildXScale, tooltipOptions, htmlTooltip,
     hideHtmlTooltip, localize, emptyDataForRange, countsPerMinute, timerRateChart,
     pointerOnHover, durationUnitFor, compactDuration, detailedDuration,
-    durationValue, rankingMillis, attachRangeSelection, selectionBounds,
+    durationValue, rankingMillis, attachRangeSelection, selectionBounds, selectionRangeText,
     themeColors, applyTheme, crosshair, setSharedCrosshairTimestamp, renderSeriesLegend,
     appendSeriesLegendLabel, renderSeriesLegendLabelToggle
   };

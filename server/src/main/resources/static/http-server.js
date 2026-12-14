@@ -98,8 +98,7 @@
       if (!rangeSelection || !rangeSelectionText || !Number.isFinite(from) || !Number.isFinite(to)) {
         return;
       }
-      rangeSelectionText.textContent = 'Selected: ' + new Date(from).toLocaleString()
-        + ' - ' + new Date(to).toLocaleString();
+      rangeSelectionText.textContent = 'Selected: ' + window.DashboardCharts.selectionRangeText(from, to);
       rangeSelection.hidden = false;
     };
 

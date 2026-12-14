@@ -313,8 +313,7 @@
     if (!status || !text || !Number.isFinite(from) || !Number.isFinite(to)) {
       return;
     }
-    text.textContent = 'Selected: ' + new Date(from).toLocaleString()
-      + ' - ' + new Date(to).toLocaleString();
+    text.textContent = 'Selected: ' + window.DashboardCharts.selectionRangeText(from, to);
     status.hidden = false;
   };
 

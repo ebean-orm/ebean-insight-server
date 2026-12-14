@@ -428,7 +428,7 @@
       return;
     }
     const bounds = window.DashboardCharts.selectionBounds(selectionData, selectedRange.start, selectedRange.end);
-    text.textContent = 'Selected: ' + bounds.from.toLocaleString() + ' - ' + bounds.to.toLocaleString();
+    text.textContent = 'Selected: ' + window.DashboardCharts.selectionRangeText(bounds.from, bounds.to);
     status.hidden = false;
   };
 
