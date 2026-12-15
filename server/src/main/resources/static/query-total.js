@@ -244,6 +244,7 @@
       + '<div class="chart-zoom-controls">'
       + '<button type="button" class="chart-zoom-range-prev" title="Previous window">←</button>'
       + '<button type="button" class="chart-zoom-range-next" title="Next window">→</button>'
+      + '<span class="chart-zoom-window" aria-live="polite"></span>'
       + '<button type="button" class="chart-zoom-range-latest">Latest</button>'
       + '<select class="chart-zoom-range" aria-label="Zoom time range">'
       + '<option value="custom">Current window</option>'
@@ -264,9 +265,16 @@
     const frame = zoomDialog.querySelector('.chart-zoom-frame');
     const range = zoomDialog.querySelector('.chart-zoom-range');
     const status = zoomDialog.querySelector('.chart-zoom-status');
+    const windowLabel = zoomDialog.querySelector('.chart-zoom-window');
     let displayedWindow;
     let navigationWindow;
     let openingWindow;
+
+    const updateWindowLabel = function (rangeWindow) {
+      windowLabel.textContent = rangeWindow
+        ? window.DashboardCharts.selectionRangeText(rangeWindow.start, rangeWindow.end)
+        : '';
+    };
 
     const currentWindow = function () {
       const current = new URLSearchParams(window.location.search);
@@ -294,6 +302,7 @@
 
     const loadFrame = function (chartId, start, end, base = window.location.href) {
       displayedWindow = navigationWindow = {start, end, preset: range.value};
+      updateWindowLabel(displayedWindow);
       status.textContent = '';
       frame.src = frameUrl(chartId, start, end, base);
     };
@@ -308,6 +317,7 @@
       const end = Date.parse(params.get('to'));
       if (start < end && (start !== displayedWindow.start || end !== displayedWindow.end)) {
         openingWindow = displayedWindow = navigationWindow = {start, end, preset: 'custom'};
+        updateWindowLabel(displayedWindow);
         range.querySelector('[value="custom"]').hidden = false;
         range.value = 'custom';
         status.textContent = '';
@@ -328,11 +338,13 @@
         await frame.contentWindow.insightTopDataRefresh(start, end);
         if (navigationWindow === requested) {
           displayedWindow = requested;
+          updateWindowLabel(displayedWindow);
         }
       } catch {
         if (navigationWindow === requested) {
           navigationWindow = displayedWindow;
           range.value = displayedWindow.preset;
+          updateWindowLabel(displayedWindow);
           status.textContent = 'Could not load the requested window.';
         }
       }

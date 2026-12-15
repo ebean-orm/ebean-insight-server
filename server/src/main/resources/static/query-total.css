@@ -93,6 +93,12 @@
   font-size: 0.75rem;
 }
 
+.chart-zoom-window {
+  color: var(--pico-muted-color);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
 .chart-zoom-frame {
   display: block;
   width: 100%;
@@ -169,6 +175,11 @@ body.zoomed-chart {
 
   .chart-zoom-controls {
     flex-wrap: wrap;
+  }
+
+  .chart-zoom-window {
+    flex-basis: 100%;
+    order: 1;
   }
 }
 
