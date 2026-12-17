@@ -77,12 +77,13 @@ class TimedTableSelectTest {
   }
 
   @Test
-  void topTimeseries_keepsHourlySourceThrough120Days() {
+  void topTimeseries_usesDailyAfter60Days() {
     assertThat(V1QueryService.topTimeseriesTableFor(5 * DAY)).isEqualTo("ebean_insight.timed_m10");
     assertThat(V1QueryService.topTimeseriesTableFor(5 * DAY + 1)).isEqualTo("ebean_insight.timed_m60");
     assertThat(V1QueryService.topTimeseriesTableFor(30 * DAY + 1)).isEqualTo("ebean_insight.timed_m60");
-    assertThat(V1QueryService.topTimeseriesTableFor(90 * DAY)).isEqualTo("ebean_insight.timed_m60");
-    assertThat(V1QueryService.topTimeseriesTableFor(120 * DAY)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.topTimeseriesTableFor(60 * DAY)).isEqualTo("ebean_insight.timed_m60");
+    assertThat(V1QueryService.topTimeseriesTableFor(60 * DAY + 1)).isEqualTo("ebean_insight.timed_d1");
+    assertThat(V1QueryService.topTimeseriesTableFor(90 * DAY)).isEqualTo("ebean_insight.timed_d1");
     assertThat(V1QueryService.topTimeseriesTableFor(120 * DAY + 1)).isEqualTo("ebean_insight.timed_d1");
   }
 
@@ -107,7 +108,7 @@ class TimedTableSelectTest {
     assertThat(V1QueryService.topBucketMinutesFor(30 * DAY + 1, m60)).isEqualTo(360L);
     assertThat(V1QueryService.topBucketMinutesFor(45 * DAY, m60)).isEqualTo(360L);
     assertThat(V1QueryService.topBucketMinutesFor(60 * DAY, m60)).isEqualTo(480L);
-    assertThat(V1QueryService.topBucketMinutesFor(90 * DAY, m60)).isEqualTo(720L);
+    assertThat(V1QueryService.topBucketMinutesFor(90 * DAY, "ebean_insight.timed_d1")).isEqualTo(1440L);
   }
 
   @Test

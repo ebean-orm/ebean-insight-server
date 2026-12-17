@@ -124,6 +124,7 @@ public final class V1QueryService {
   private static final long M1_MAX_MINUTES = 3L * 60;          // 3 hours
   private static final long M10_MAX_MINUTES = 2L * 24 * 60;    // 2 days
   private static final long M60_MAX_MINUTES = 120L * 24 * 60;  // 120 days
+  private static final long TOP_M60_MAX_MINUTES = 60L * 24 * 60; // use daily rollups beyond 60 days
 
   // Partition retention per rollup (CleanupPartitions defaults): m1 30d, m10
   // 100d, m60 500d, d1 1000d. Each timeseries tier below selects a table only for
@@ -2937,8 +2938,8 @@ public final class V1QueryService {
 
   /**
    * Source table for grouped time-series charts. These charts combine source
-   * rows into display buckets, so retain the hourly rollup through its full
-   * 120-day retention rather than switching to daily data at 30 days.
+   * rows into display buckets. Keep hourly data through 60 days, then use daily
+   * rollups to reduce scans for long windows.
    */
   static String topTimeseriesTableFor(long windowMinutes) {
     if (windowMinutes <= TS_MAX_BUCKETS) {
@@ -2947,7 +2948,7 @@ public final class V1QueryService {
     if (windowMinutes <= TS_MAX_BUCKETS * 10) {
       return "ebean_insight.timed_m10";
     }
-    if (windowMinutes <= M60_MAX_MINUTES) {
+    if (windowMinutes <= TOP_M60_MAX_MINUTES) {
       return "ebean_insight.timed_m60";
     }
     return "ebean_insight.timed_d1";
